@@ -1,0 +1,20 @@
+{
+  "name": "purchasing",
+  "version": "1.0.0",
+  "description": "Bu proje, satın alma süreçlerinde kullanılmak üzere teklif mukayese tablosu içeren bir web uygulamasıdır.",
+  "main": "app.js",
+  "scripts": {
+    "build": "tsc --build tsconfig.json",
+    "watch": "tsc --watch tsconfig.json",
+    "start": "python3 -m http.server 8000",
+    "start:node": "npx http-server -p 8000 -c-1",
+    "test": "echo \"Error: no test specified\" && exit 1"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "commonjs",
+  "devDependencies": {
+    "typescript": "^6.0.2"
+  }
+}

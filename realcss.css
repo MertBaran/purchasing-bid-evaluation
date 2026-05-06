@@ -1,0 +1,3690 @@
+/* Mukayese: styles.css ile aynı içerik + aşağıda Shadow DOM (#qctAppHost) ekleri — standalone app (realcss.css) */
+html {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 100%;
+  overflow-x: clip;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: inherit;
+}
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+}
+
+.qct-page {
+  min-height: 100vh;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+}
+
+/*
+ * Standalone app (app.ts mountQctAppIntoShadow): gölge kökü + üst sayfa kabuğu
+ * body > #qctAppHost > shadow > .qct-page-shell > [.qct-page-container--top] + .qct-page-body > …
+ */
+body.qct-page {
+  display: flex;
+  flex-direction: column;
+}
+
+body.qct-page > #qctAppHost.qct-app-host {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+}
+
+body.qct-page.qct-row-view > #qctAppHost.qct-app-host {
+  overflow: hidden;
+}
+
+#qctAppHost.qct-app-host.qct-row-view {
+  min-height: 0;
+}
+
+.qct-page-shell {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  min-height: 0;
+  min-width: 0;
+  width: 100%;
+  box-sizing: border-box;
+}
+
+.qct-page-container--top {
+  flex-shrink: 0;
+  padding: 12px 18px 14px;
+  background: linear-gradient(180deg, #f1f5f9 0%, #e8eef5 100%);
+  border-bottom: 1px solid #cbd5e1;
+  box-sizing: border-box;
+}
+
+.qct-page-container__title {
+  margin: 0 0 4px;
+  font-family: Outfit, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  font-size: 1.15rem;
+  font-weight: 600;
+  color: #0f172a;
+  letter-spacing: -0.02em;
+  line-height: 1.25;
+}
+
+.qct-page-container__subtitle {
+  margin: 0;
+  font-size: 0.8125rem;
+  font-weight: 500;
+  color: #64748b;
+  line-height: 1.35;
+}
+
+.qct-page-body {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  min-height: 0;
+  min-width: 0;
+  width: 100%;
+  box-sizing: border-box;
+}
+
+/* Satır/kart: doğrudan body > .qct-wrapper yerine gölge içi zinciri */
+body.qct-page.qct-row-view > #qctAppHost .qct-page-body > .qct-wrapper {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.qct-wrapper {
+  /* Footer: Seçilenler toplamı tutarı */
+  --qct-emphasis-total-size: 22px;
+  /* GENEL TOPLAM satırı: Toplam fiyat + Seç sütunu (firma seçilenleri) — aynı punto */
+  --qct-grand-row-figure-size: 14px;
+  --qct-price-min: #fef08a;
+  --qct-price-max: #edbdbf;
+  /* Firma hover: tabloda açık mavi yıkama (#fff üstüne “parlak” hissi; gri karartma yok) */
+  --qct-firm-hover-table-wash: rgba(224, 242, 254, 0.55);
+  --qct-firm-hover-table-wash-strong: rgba(186, 230, 253, 0.45);
+  --qct-row-bg-even: #ffffff;
+  --qct-row-bg-odd: #f8fafc;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  min-height: 100%;
+  padding: 16px;
+  box-sizing: border-box;
+  font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  background: #f8f7f6;
+}
+
+.qct-card {
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  background: #ffffff;
+  border-radius: 16px;
+  box-shadow: 0 10px 30px rgba(15, 23, 42, 0.08);
+  overflow: visible;
+  border: 1px solid #e5e7eb;
+}
+
+.qct-header {
+  background: #ffffff;
+  border-bottom: 1px solid #e5e7eb;
+  padding: 20px 24px;
+}
+
+.qct-header-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.qct-header-brand {
+  display: flex;
+  align-items: center;
+  gap: 10px 14px;
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.qct-title {
+  margin: 0;
+  font-size: 28px;
+  line-height: 1.2;
+  font-weight: 700;
+  color: #1f2937;
+  font-family: Outfit, Inter, sans-serif;
+}
+
+.qct-header-details {
+  border: none;
+  margin: 0;
+  padding: 0;
+  min-width: 0;
+}
+
+.qct-header-details__summary {
+  list-style: none;
+  cursor: pointer;
+  user-select: none;
+}
+
+.qct-header-details__summary::-webkit-details-marker {
+  display: none;
+}
+
+.qct-header-details__summary::after {
+  content: "";
+  display: inline-block;
+  width: 0.45em;
+  height: 0.45em;
+  margin-left: 0.5rem;
+  border-right: 2px solid currentColor;
+  border-bottom: 2px solid currentColor;
+  transform: rotate(45deg);
+  transition: transform 0.2s ease;
+  vertical-align: 0.15em;
+}
+
+.qct-header-details[open] .qct-header-details__summary::after {
+  transform: rotate(-135deg);
+  vertical-align: -0.05em;
+}
+
+.qct-header-actions {
+  display: flex;
+  gap: 12px;
+  flex-wrap: wrap;
+  align-items: center;
+}
+
+.qct-header-actions__views {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+
+.qct-download-group {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.qct-download-menu {
+  position: relative;
+  list-style: none;
+}
+
+.qct-download-menu > summary {
+  list-style: none;
+}
+
+.qct-download-menu > summary::-webkit-details-marker {
+  display: none;
+}
+
+/* <summary> UA stilleri butonlarla aynı yükseklikte değil — flex + marker kapatma */
+.qct-download-menu > summary.qct-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  margin: 0;
+  line-height: 1.2;
+  appearance: none;
+  -webkit-appearance: none;
+}
+
+.qct-download-menu > summary.qct-btn::marker {
+  display: none;
+  content: "";
+}
+
+.qct-download-menu__panel {
+  position: absolute;
+  z-index: 40;
+  right: 0;
+  top: calc(100% + 6px);
+  min-width: 140px;
+  padding: 6px;
+  border-radius: 10px;
+  background: #ffffff;
+  border: 1px solid #dbe3ea;
+  box-shadow: 0 10px 24px rgba(15, 23, 42, 0.12);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.qct-download-menu__item {
+  border: 0;
+  border-radius: 8px;
+  cursor: pointer;
+  font-size: 14px;
+  font-weight: 600;
+  padding: 10px 14px;
+  text-align: left;
+  background: #f8fafc;
+  color: #334155;
+  transition: background 0.15s ease;
+}
+
+.qct-download-menu__item:hover {
+  background: #e2e8f0;
+}
+
+/* İndirme seçenekleri — Office / PDF marka tonlarında hafif saydam arka plan */
+.qct-download-menu__item[data-format="xlsx"] {
+  background: rgba(33, 115, 70, 0.12);
+  color: #14532d;
+}
+
+.qct-download-menu__item[data-format="xlsx"]:hover {
+  background: rgba(33, 115, 70, 0.22);
+  color: #0f3d22;
+}
+
+.qct-download-menu__item[data-format="docx"] {
+  background: rgba(43, 87, 154, 0.12);
+  color: #1e3a5f;
+}
+
+.qct-download-menu__item[data-format="docx"]:hover {
+  background: rgba(43, 87, 154, 0.22);
+  color: #152a47;
+}
+
+.qct-download-menu__item[data-format="pdf"] {
+  background: rgba(232, 17, 35, 0.1);
+  color: #9f1239;
+}
+
+.qct-download-menu__item[data-format="pdf"]:hover {
+  background: rgba(232, 17, 35, 0.2);
+  color: #881337;
+}
+
+/* Geniş ekran: panel her zaman açık; özet satırı yok */
+@media (min-width: 1025px) {
+  .qct-header-details {
+    flex: 0 1 auto;
+    min-width: 0;
+  }
+
+  .qct-header-details__summary {
+    display: none !important;
+  }
+
+  .qct-header-details .qct-header-actions {
+    display: flex !important;
+  }
+}
+
+.qct-btn {
+  border: 0;
+  border-radius: 10px;
+  cursor: pointer;
+  transition: 0.2s ease;
+  font-size: 14px;
+  font-weight: 600;
+  padding: 10px 18px;
+}
+
+.qct-btn-secondary {
+  background: #ffffff;
+  color: #475569;
+  border: 1px solid #dbe3ea;
+}
+
+.qct-btn-secondary.active {
+  background: #475569;
+  color: #ffffff;
+  border-color: #475569;
+}
+
+.qct-btn-success {
+  background: #059669;
+  color: #ffffff;
+}
+
+.qct-btn-success:hover {
+  background: #047857;
+}
+
+/* Mukayese: İndirme Seçenekleri (summary) — turuncu */
+.qct-btn-download {
+  background: #ea580c;
+  color: #ffffff;
+}
+
+.qct-btn-download:hover {
+  background: #c2410c;
+}
+
+/* Yazdır — gri */
+.qct-btn-print {
+  background: #e2e8f0;
+  color: #334155;
+  border: 1px solid #cbd5e1;
+}
+
+.qct-btn-print:hover {
+  background: #cbd5e1;
+}
+
+.qct-btn-primary {
+  background: #2563eb;
+  color: #ffffff;
+}
+
+.qct-btn-primary:hover {
+  background: #1d4ed8;
+}
+
+/* Mukayese kökünün üstü — Teklif Grup no (textbox) */
+.qct-teklif-grup-bar {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  flex-wrap: wrap;
+  padding: 12px 16px 10px;
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 100%;
+  background: #f1f5f9;
+  border-bottom: 1px solid #e2e8f0;
+}
+
+.qct-teklif-grup-bar__label {
+  margin: 0;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: #64748b;
+  white-space: nowrap;
+}
+
+.qct-teklif-grup-bar__input {
+  flex: 1 1 200px;
+  min-width: 160px;
+  max-width: 28rem;
+  padding: 8px 12px;
+  font-size: 0.875rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: #0f172a;
+  background: #ffffff;
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+  box-sizing: border-box;
+}
+
+.qct-teklif-grup-bar__input:focus {
+  outline: none;
+  border-color: #2563eb;
+  box-shadow: 0 0 0 2px rgba(37, 99, 235, 0.2);
+}
+
+.qct-teklif-grup-bar__save {
+  flex-shrink: 0;
+}
+
+.qct-visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+.qct-session-meta {
+  display: flex;
+  align-items: baseline;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+  padding: 0.35rem 0 0.6rem;
+  font-size: 0.8125rem;
+  color: #475569;
+}
+
+.qct-session-meta__label {
+  font-weight: 600;
+  color: #64748b;
+}
+
+.qct-session-meta__value {
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+  color: #0f172a;
+}
+
+.qct-table-container {
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  overflow-x: hidden;
+  box-sizing: border-box;
+}
+
+/* Yatay kaydırma yalnızca tabloda — legend sabit kalır */
+.qct-table-scroll {
+  width: 100%;
+  min-width: 0;
+  flex: 1 1 auto;
+  overflow-x: auto;
+  overflow-y: visible;
+  scroll-behavior: smooth;
+  -webkit-overflow-scrolling: touch;
+}
+
+/* Tablo / kart — birim fiyat min–max (price-min / price-max) göstergesi */
+.qct-price-legend {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 18px;
+  padding: 8px 12px 10px;
+  margin: 0;
+  width: 100%;
+  box-sizing: border-box;
+  font-size: 12px;
+  font-family: Outfit, Inter, sans-serif;
+  color: #64748b;
+  background: #f8fafc;
+  border-bottom: 1px solid #e2e8f0;
+  flex-shrink: 0;
+}
+
+.qct-price-legend--header {
+  display: none;
+  width: auto;
+  padding: 0;
+  border: none;
+  background: transparent;
+  font-size: 10px;
+  gap: 6px 10px;
+  justify-content: flex-start;
+  flex: 0 0 auto;
+}
+
+.qct-price-legend--header .qct-price-legend__item {
+  gap: 4px;
+  font-size: inherit;
+}
+
+.qct-price-legend--header .qct-price-legend__swatch {
+  width: 10px;
+  height: 10px;
+  border-radius: 3px;
+}
+
+@media (max-width: 1024px) {
+  .qct-price-legend--header {
+    display: flex;
+  }
+
+  .qct-header-brand {
+    align-items: center;
+    flex-wrap: nowrap;
+    gap: 8px 10px;
+  }
+
+  .qct-title {
+    font-size: clamp(1.05rem, 4vw, 1.45rem);
+    line-height: 1.25;
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+}
+
+.qct-price-legend__item {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 500;
+  color: #475569;
+}
+
+.qct-price-legend__swatch {
+  width: 14px;
+  height: 14px;
+  border-radius: 4px;
+  flex-shrink: 0;
+  border: 1px solid rgba(15, 23, 42, 0.1);
+}
+
+.qct-price-legend__swatch--min {
+  background: var(--qct-price-min);
+}
+
+.qct-price-legend__swatch--max {
+  background: var(--qct-price-max);
+}
+
+.qct-wrapper[data-view-mode="row"] .qct-legend-above-toolbar,
+.qct-wrapper[data-view-mode="card"] .qct-legend-above-toolbar {
+  position: sticky;
+  top: 0;
+  z-index: 5;
+}
+
+/* Üst şerit: lejant her zaman sağda; kart modunda “tümünü daralt” solda (margin-right:auto) */
+.qct-legend-above-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  flex-wrap: wrap;
+  gap: 10px 18px;
+  padding: 8px 12px 10px;
+  margin: 0;
+  width: 100%;
+  box-sizing: border-box;
+  font-size: 12px;
+  font-family: Outfit, Inter, sans-serif;
+  color: #64748b;
+  background: #f8fafc;
+  border-bottom: 1px solid #e2e8f0;
+  flex-shrink: 0;
+}
+
+.qct-legend-above-toolbar .qct-price-legend--above-table {
+  padding: 0;
+  margin: 0;
+  margin-left: auto;
+  border: none;
+  background: transparent;
+  font-size: inherit;
+  flex: 0 0 auto;
+  display: flex;
+  justify-content: flex-end;
+  width: auto;
+  max-width: 100%;
+}
+
+.qct-card-collapse-all-toggle {
+  display: none;
+  flex-shrink: 0;
+  align-items: center;
+  font-size: 11px;
+  padding: 6px 10px;
+  white-space: nowrap;
+}
+
+.qct-wrapper[data-view-mode="card"] .qct-card-collapse-all-toggle--above {
+  display: none;
+}
+
+@media (min-width: 1025px) {
+  .qct-legend-above-toolbar {
+    padding-left: 16px;
+    padding-right: 16px;
+  }
+
+  .qct-wrapper[data-view-mode="card"] .qct-card-collapse-all-toggle--above {
+    display: inline-flex;
+    margin-right: auto;
+  }
+}
+
+@media (max-width: 1024px) {
+  .qct-legend-above-toolbar {
+    display: none !important;
+  }
+
+  .qct-wrapper[data-view-mode="card"] .qct-card-collapse-all-toggle--header {
+    display: inline-flex;
+    margin-right: auto;
+  }
+
+  .qct-wrapper[data-view-mode="card"] .qct-header-brand {
+    flex-wrap: wrap;
+  }
+
+  .qct-wrapper[data-view-mode="card"] .qct-title {
+    flex: 1 1 100%;
+  }
+}
+
+/*
+ * Satır + Kart görünümü — dikey taşma:
+ * Flex zinciri + tek scroll (.qct-table-container).
+ * Tam sayfa: body.qct-page + MukayeseTablosu.syncDocumentRowViewClass → html/body .qct-row-view
+ * (:has() yedek; app.ts bu repoda demo için var, sizin projede yok.)
+ * Gömülü form: üst konteynıra height + .qct-fill-parent veya --qct-row-table-max-height.
+ */
+
+html.qct-row-view {
+  height: 100%;
+  overflow: hidden;
+}
+
+/* Tam sayfa: :has() veya JS ile eklenen .qct-row-view */
+body.qct-page:has(.qct-wrapper[data-view-mode="row"]),
+body.qct-page:has(.qct-wrapper[data-view-mode="card"]),
+body.qct-page.qct-row-view {
+  min-height: 100vh;
+  height: 100vh;
+  max-height: 100vh;
+  min-height: 100dvh;
+  height: 100dvh;
+  max-height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  margin: 0;
+}
+
+body.qct-page:has(.qct-wrapper[data-view-mode="row"]) > .qct-wrapper,
+body.qct-page:has(.qct-wrapper[data-view-mode="card"]) > .qct-wrapper,
+body.qct-page.qct-row-view > .qct-wrapper {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.qct-wrapper[data-view-mode="row"],
+.qct-wrapper[data-view-mode="card"] {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  box-sizing: border-box;
+  max-height: min(100dvh, 100vh);
+  max-height: min(100dvh, 100svh);
+  overflow: hidden;
+}
+
+.qct-wrapper[data-view-mode="row"] .qct-card,
+.qct-wrapper[data-view-mode="card"] .qct-card {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.qct-wrapper[data-view-mode="row"] .qct-header,
+.qct-wrapper[data-view-mode="row"] .qct-footer,
+.qct-wrapper[data-view-mode="card"] .qct-header,
+.qct-wrapper[data-view-mode="card"] .qct-footer {
+  flex-shrink: 0;
+}
+
+.qct-wrapper[data-view-mode="row"] .qct-table-container,
+.qct-wrapper[data-view-mode="card"] .qct-table-container {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-x: hidden;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  /* contain scroll zincirini keser; auto ile hem içerik hem dışarı kaydırılabilir */
+  overscroll-behavior: auto;
+  /* İsteğe bağlı üst sınır (gömülü form paneli vb.) */
+  max-height: var(--qct-row-table-max-height, none);
+}
+
+/*
+ * Form gömme (body.qct-page yok): MukayeseTablosu köke .qct-embed ekler.
+ * Üst konteyner yüksekliğine kadar dolar; tavan viewport ile sınırlı.
+ */
+.qct-wrapper.qct-embed {
+  min-height: 0;
+  height: 100%;
+  max-height: min(var(--qct-embed-height, 100%), 100dvh);
+  box-sizing: border-box;
+}
+
+.qct-wrapper.qct-embed[data-view-mode="row"],
+.qct-wrapper.qct-embed[data-view-mode="card"] {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 100%;
+  min-height: 0;
+  overflow: hidden;
+}
+
+/* Kolon görünümü — gömülü form: tavan aynı; tablo alanı çok satırda scroll */
+.qct-wrapper.qct-embed[data-view-mode="column"] {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 100%;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.qct-wrapper.qct-embed[data-view-mode="column"] .qct-card {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.qct-wrapper.qct-embed[data-view-mode="row"] .qct-card,
+.qct-wrapper.qct-embed[data-view-mode="card"] .qct-card {
+  flex: 1 1 auto;
+  min-height: 0;
+}
+
+.qct-wrapper.qct-embed[data-view-mode="column"] .qct-header,
+.qct-wrapper.qct-embed[data-view-mode="column"] .qct-footer {
+  flex-shrink: 0;
+}
+
+.qct-wrapper.qct-embed[data-view-mode="column"] .qct-table-container {
+  flex: 1 1 auto;
+  min-height: 0;
+  min-width: 0;
+  max-width: 100%;
+  overflow-x: hidden;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior: auto;
+}
+
+.qct-wrapper[data-view-mode="column"] .qct-table-container,
+.qct-wrapper[data-view-mode="column"] .qct-table-scroll {
+  min-width: 0;
+  max-width: 100%;
+  box-sizing: border-box;
+}
+
+/* Form içi: üst div’e height (örn. 480px) ver + bu sınıf — zincir %100 ile çalışır */
+.qct-wrapper.qct-fill-parent[data-view-mode="row"],
+.qct-wrapper.qct-fill-parent[data-view-mode="card"],
+.qct-wrapper.qct-fill-parent[data-view-mode="column"] {
+  height: 100%;
+  min-height: 0;
+}
+
+.qct-table {
+  width: max-content;
+  border-collapse: separate;
+  border-spacing: 0;
+  font-size: 14px;
+}
+
+.qct-table[data-table-view="row"] {
+  /*
+   * Geniş pencerede: tablo %100, colgroup oranlarıyla sütunlar birlikte daralır.
+   * Dar pencerede: toplam min genişliğin altına inilmez; taşma .qct-table-scroll ile yatay kayar.
+   * (Alınacak sütunu kapalıysa gerçek min ~118px daha düşük olabilir; güvenli üst sınır.)
+   */
+  width: 100%;
+  table-layout: fixed;
+  --qct-kdv-divider-white: #ffffff;
+  --qct-kdv-slate-outer: #64748b;
+  --qct-row-col-min-0: 40px;
+  --qct-row-col-min-1: 128px;
+  --qct-row-col-min-2: 88px;
+  --qct-row-col-min-3: 72px;
+  --qct-row-col-min-4: 64px;
+  --qct-row-col-min-5: 118px;
+  --qct-row-col-min-6: 88px;
+  --qct-row-col-min-firma: 128px;
+  --qct-row-col-min-qty: 100px;
+  --qct-row-col-min-siparis: 118px;
+  --qct-row-col-min-unit: 130px;
+  --qct-row-col-min-total-col: 140px;
+  --qct-row-col-min-termin-q: 118px;
+  --qct-row-col-min-select: 96px;
+  --qct-row-table-min-total: calc(
+    var(--qct-row-col-min-0) + var(--qct-row-col-min-1) + var(--qct-row-col-min-2) +
+      var(--qct-row-col-min-3) + var(--qct-row-col-min-4) + var(--qct-row-col-min-5) +
+      var(--qct-row-col-min-6) + var(--qct-row-col-min-firma) +
+      var(--qct-row-col-min-qty) + var(--qct-row-col-min-siparis) +
+      var(--qct-row-col-min-unit) + var(--qct-row-col-min-total-col) +
+      var(--qct-row-col-min-termin-q) + var(--qct-row-col-min-select)
+  );
+  min-width: var(--qct-row-table-min-total);
+}
+
+/* thead: satır modunda th’lerde sticky sınıfı yok — alt satır sırası ile eşle */
+.qct-table[data-table-view="row"] .qct-thead-row-sub th:nth-child(1),
+.qct-table[data-table-view="row"] tbody .qct-sticky-col-0 {
+  min-width: var(--qct-row-col-min-0);
+}
+
+.qct-table[data-table-view="row"] .qct-thead-row-sub th:nth-child(2),
+.qct-table[data-table-view="row"] tbody .qct-sticky-col-1 {
+  min-width: var(--qct-row-col-min-1);
+}
+
+.qct-table[data-table-view="row"] .qct-thead-row-sub th:nth-child(3),
+.qct-table[data-table-view="row"] tbody .qct-sticky-col-2 {
+  min-width: var(--qct-row-col-min-2);
+}
+
+.qct-table[data-table-view="row"] .qct-thead-row-sub th:nth-child(4),
+.qct-table[data-table-view="row"] tbody .qct-sticky-col-3 {
+  min-width: var(--qct-row-col-min-3);
+}
+
+.qct-table[data-table-view="row"] .qct-thead-row-sub th:nth-child(5),
+.qct-table[data-table-view="row"] tbody .qct-sticky-col-4 {
+  min-width: var(--qct-row-col-min-4);
+}
+
+.qct-table[data-table-view="row"] .qct-thead-row-sub th:nth-child(6),
+.qct-table[data-table-view="row"] tbody .qct-sticky-col-5 {
+  min-width: var(--qct-row-col-min-5);
+}
+
+.qct-table[data-table-view="row"] .qct-thead-row-sub th:nth-child(7),
+.qct-table[data-table-view="row"] tbody .qct-sticky-col-6 {
+  min-width: var(--qct-row-col-min-6);
+}
+
+.qct-table[data-table-view="row"] .qct-thead-row-sub th:nth-child(8),
+.qct-table[data-table-view="row"] tbody .qct-col-firma {
+  min-width: var(--qct-row-col-min-firma);
+}
+
+/*
+ * Satır görünümü: global .qct-col-* width sabitleri yerine oransal dağılım (colgroup %);
+ * min-width hücrelerde kalır — pencere daralınca sütunlar birlikte iner, sınıra gelince kaydır.
+ */
+.qct-table[data-table-view="row"] .qct-col-qty,
+.qct-table[data-table-view="row"] .qct-col-siparis,
+.qct-table[data-table-view="row"] .qct-col-unit-price,
+.qct-table[data-table-view="row"] .qct-col-total,
+.qct-table[data-table-view="row"] .qct-col-termin,
+.qct-table[data-table-view="row"] .qct-col-select {
+  width: auto;
+  max-width: none;
+}
+
+.qct-table[data-table-view="row"] .qct-col-select {
+  min-width: var(--qct-row-col-min-select);
+}
+
+.qct-table[data-table-view="row"] .qct-col-siparis {
+  min-width: var(--qct-row-col-min-siparis);
+}
+
+.qct-table[data-table-view="row"] thead .qct-th-row-termin {
+  min-width: var(--qct-row-col-min-termin-q);
+}
+
+.qct-table[data-table-view="row"] thead .qct-th-row-select {
+  min-width: var(--qct-row-col-min-select);
+}
+
+/* Satır görünümü: miktar, birim, istenen/teslim tarihi, Seç — tek satır; taşma yerine yatay kaydır */
+.qct-table[data-table-view="row"] thead .qct-th-row-miktar,
+.qct-table[data-table-view="row"] thead .qct-th-row-birim,
+.qct-table[data-table-view="row"] thead .qct-th-row-select,
+.qct-table[data-table-view="row"] tbody .qct-sticky-col-3,
+.qct-table[data-table-view="row"] tbody .qct-sticky-col-4,
+.qct-table[data-table-view="row"] tbody .qct-sticky-col-5,
+.qct-table[data-table-view="row"] tbody .qct-col-termin,
+.qct-table[data-table-view="row"] tbody .qct-col-select,
+.qct-table[data-table-view="row"] tbody .qct-td-total-row.qct-col-termin,
+.qct-table[data-table-view="row"] tbody .qct-td-total-row.qct-col-select {
+  white-space: nowrap;
+  overflow-wrap: normal;
+  word-break: normal;
+  font-variant-numeric: tabular-nums;
+}
+
+.qct-table[data-table-view="row"] thead .qct-th-row-istenen,
+.qct-table[data-table-view="row"] thead .qct-th-row-termin {
+  text-align: center;
+  line-height: 1.25;
+  hyphens: none;
+}
+
+/* Masaüstü: kelime kırılması (satır modu tarih/sayı sütunları yukarıda nowrap ile istisna) */
+@media (min-width: 1025px) {
+  .qct-table[data-table-view="row"] th,
+  .qct-table[data-table-view="row"] td {
+    overflow-wrap: break-word;
+    word-wrap: break-word;
+    word-break: normal;
+  }
+
+  .qct-table[data-table-view="row"] thead .qct-th-row-miktar,
+  .qct-table[data-table-view="row"] thead .qct-th-row-birim,
+  .qct-table[data-table-view="row"] thead .qct-th-row-select,
+  .qct-table[data-table-view="row"] tbody .qct-sticky-col-3,
+  .qct-table[data-table-view="row"] tbody .qct-sticky-col-4,
+  .qct-table[data-table-view="row"] tbody .qct-sticky-col-5,
+  .qct-table[data-table-view="row"] tbody .qct-col-termin,
+  .qct-table[data-table-view="row"] tbody .qct-col-select {
+    overflow-wrap: normal;
+    word-break: normal;
+  }
+}
+
+.qct-table th,
+.qct-table td {
+  box-sizing: border-box;
+}
+
+/* Firma alt sütun genişlikleri (realcss) */
+.qct-col-qty {
+  min-width: 100px;
+  width: 100px;
+}
+
+.qct-col-siparis {
+  min-width: 118px;
+  width: 118px;
+  vertical-align: middle;
+}
+
+.qct-siparis-input {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: none;
+  min-width: 0;
+  padding: 0.3rem 0.35rem;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  font-family: inherit;
+  line-height: 1.2;
+  border: 1px solid #cbd5e1;
+  border-radius: 6px;
+  background: #ffffff;
+  color: #0f172a;
+  text-align: center;
+  overflow: hidden;
+  text-overflow: clip;
+}
+
+.qct-siparis-input:focus {
+  outline: none;
+  border-color: #475569;
+  box-shadow: 0 0 0 2px rgba(71, 85, 105, 0.15);
+}
+
+.qct-siparis-placeholder {
+  display: inline-block;
+  width: 100%;
+  text-align: center;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: #94a3b8;
+}
+
+.qct-siparis-input:disabled,
+.qct-siparis-input--idle {
+  cursor: default;
+  border-color: #e2e8f0;
+  background: #f8fafc;
+  color: #94a3b8;
+  box-shadow: none;
+  opacity: 1;
+}
+
+.qct-col-unit-price {
+  min-width: 130px;
+  width: 130px;
+}
+
+.qct-col-total {
+  min-width: 140px;
+  width: 140px;
+}
+
+.qct-col-termin {
+  min-width: 140px;
+  width: 140px;
+}
+
+.qct-col-select {
+  min-width: 80px;
+  width: 80px;
+}
+
+/* Kolon görünümü: Malzeme Detayı — realcss genişlikleri (920px blok) */
+.qct-table[data-table-view="column"] {
+  width: 100%;
+  min-width: 1680px;
+  --qct-sticky-w0: 44px;
+  --qct-sticky-w1: 350px;
+  --qct-sticky-w2: 150px;
+  --qct-sticky-w3: 100px;
+  --qct-sticky-w4: 80px;
+  --qct-sticky-w5: 140px;
+  --qct-sticky-w6: 100px;
+  --qct-sticky-material-span: calc(
+    var(--qct-sticky-w0) + var(--qct-sticky-w1) + var(--qct-sticky-w2) +
+      var(--qct-sticky-w3) + var(--qct-sticky-w4) + var(--qct-sticky-w5) +
+      var(--qct-sticky-w6)
+  );
+  --qct-sticky-bleed: 0px;
+  --qct-sticky-border-w: 2px;
+  --qct-sticky-group-border: 2px solid #64748b;
+  --qct-firm-divider: 1px solid #64748b;
+  --qct-sticky-edge: #94a3b8;
+  /* Seç: büyük tutar tek satırda; dar tutulur, gerekirse --qct-col-select-w artırın */
+  --qct-col-select-w: 136px;
+  border-collapse: separate;
+  border-spacing: 0;
+}
+
+.qct-table[data-table-view="column"] .qct-thead-row-main .qct-th-sticky-group {
+  position: sticky;
+  left: 0;
+  z-index: 6;
+  box-sizing: border-box;
+  overflow: visible;
+  width: var(--qct-sticky-material-span);
+  min-width: var(--qct-sticky-material-span);
+  background: #334155;
+  border-right: var(--qct-sticky-group-border);
+  background-clip: padding-box;
+}
+
+.qct-table[data-table-view="column"] .qct-thead-row-main .qct-th-sticky-group::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  right: calc(-1 * var(--qct-sticky-bleed) - var(--qct-sticky-border-w));
+  width: var(--qct-sticky-bleed);
+  height: 100%;
+  background: #334155;
+  pointer-events: none;
+  z-index: 0;
+}
+
+.qct-table[data-table-view="column"] thead .qct-sticky-col {
+  position: sticky;
+  z-index: 5;
+  box-sizing: border-box;
+  background: #475569;
+  background-clip: padding-box;
+  border-right: 1px solid #64748b;
+  will-change: transform;
+  font-family: Outfit, Inter, sans-serif;
+}
+
+.qct-table[data-table-view="column"] .qct-sticky-col-0 {
+  left: 0;
+  width: var(--qct-sticky-w0);
+  min-width: var(--qct-sticky-w0);
+  max-width: var(--qct-sticky-w0);
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+.qct-table[data-table-view="column"] .qct-sticky-col-1 {
+  left: var(--qct-sticky-w0);
+  width: var(--qct-sticky-w1);
+  min-width: var(--qct-sticky-w1);
+  max-width: var(--qct-sticky-w1);
+}
+
+.qct-table[data-table-view="column"] .qct-sticky-col-2 {
+  left: calc(var(--qct-sticky-w0) + var(--qct-sticky-w1));
+  width: var(--qct-sticky-w2);
+  min-width: var(--qct-sticky-w2);
+  max-width: var(--qct-sticky-w2);
+}
+
+.qct-table[data-table-view="column"] .qct-sticky-col-3 {
+  left: calc(
+    var(--qct-sticky-w0) + var(--qct-sticky-w1) + var(--qct-sticky-w2)
+  );
+  width: var(--qct-sticky-w3);
+  min-width: var(--qct-sticky-w3);
+  max-width: var(--qct-sticky-w3);
+}
+
+.qct-table[data-table-view="column"] .qct-sticky-col-4 {
+  left: calc(
+    var(--qct-sticky-w0) + var(--qct-sticky-w1) + var(--qct-sticky-w2) +
+      var(--qct-sticky-w3)
+  );
+  width: var(--qct-sticky-w4);
+  min-width: var(--qct-sticky-w4);
+  max-width: var(--qct-sticky-w4);
+}
+
+.qct-table[data-table-view="column"] .qct-sticky-col-5 {
+  left: calc(
+    var(--qct-sticky-w0) + var(--qct-sticky-w1) + var(--qct-sticky-w2) +
+      var(--qct-sticky-w3) + var(--qct-sticky-w4)
+  );
+  width: var(--qct-sticky-w5);
+  min-width: var(--qct-sticky-w5);
+  max-width: var(--qct-sticky-w5);
+}
+
+.qct-table[data-table-view="column"] thead .qct-sticky-col-6 {
+  border-right: var(--qct-sticky-group-border);
+  box-shadow: 4px 0 16px -8px rgba(15, 23, 42, 0.18);
+}
+
+.qct-table[data-table-view="column"] .qct-sticky-col-6 {
+  left: calc(
+    var(--qct-sticky-w0) + var(--qct-sticky-w1) + var(--qct-sticky-w2) +
+      var(--qct-sticky-w3) + var(--qct-sticky-w4) + var(--qct-sticky-w5)
+  );
+  width: var(--qct-sticky-w6);
+  min-width: var(--qct-sticky-w6);
+  max-width: var(--qct-sticky-w6);
+}
+
+.qct-table[data-table-view="column"] tbody .qct-sticky-col {
+  position: sticky;
+  z-index: 2;
+  box-sizing: border-box;
+  border-right: 1px solid #e5e7eb;
+  background-clip: padding-box;
+  will-change: transform;
+}
+
+.qct-table[data-table-view="column"] tbody .qct-sticky-col-6 {
+  border-right: var(--qct-sticky-group-border);
+  box-shadow: 4px 0 14px -6px rgba(15, 23, 42, 0.08);
+}
+
+.qct-table[data-table-view="column"] tbody .qct-tr-even .qct-sticky-col {
+  background-color: var(--qct-row-bg-even);
+}
+
+.qct-table[data-table-view="column"] tbody .qct-tr-odd .qct-sticky-col {
+  background-color: var(--qct-row-bg-odd);
+}
+
+.qct-table[data-table-view="column"] thead .qct-sticky-col-6 {
+  overflow: visible;
+}
+
+.qct-table[data-table-view="column"] thead .qct-sticky-col-6::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  right: calc(-1 * var(--qct-sticky-bleed) - var(--qct-sticky-border-w));
+  width: var(--qct-sticky-bleed);
+  height: 100%;
+  background: #475569;
+  pointer-events: none;
+  z-index: 0;
+}
+
+.qct-table[data-table-view="column"] tbody .qct-sticky-col-6 {
+  overflow: visible;
+}
+
+.qct-table[data-table-view="column"] tbody .qct-tr-even .qct-sticky-col-6::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  right: calc(-1 * var(--qct-sticky-bleed) - var(--qct-sticky-border-w));
+  width: var(--qct-sticky-bleed);
+  height: 100%;
+  background: var(--qct-row-bg-even);
+  pointer-events: none;
+  z-index: 0;
+}
+
+.qct-table[data-table-view="column"] tbody .qct-tr-odd .qct-sticky-col-6::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  right: calc(-1 * var(--qct-sticky-bleed) - var(--qct-sticky-border-w));
+  width: var(--qct-sticky-bleed);
+  height: 100%;
+  background: var(--qct-row-bg-odd);
+  pointer-events: none;
+  z-index: 0;
+}
+
+.qct-table[data-table-view="column"] tbody .qct-tr-total .qct-td-sticky-group {
+  position: sticky;
+  left: 0;
+  z-index: 3;
+  box-sizing: border-box;
+  overflow: visible;
+  width: var(--qct-sticky-material-span);
+  min-width: var(--qct-sticky-material-span);
+  background: #334155;
+  border-right: var(--qct-sticky-group-border);
+  box-shadow: 4px 0 16px -8px rgba(15, 23, 42, 0.2);
+}
+
+.qct-table[data-table-view="column"] tbody .qct-tr-total .qct-td-sticky-group::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  right: calc(-1 * var(--qct-sticky-bleed) - var(--qct-sticky-border-w));
+  width: var(--qct-sticky-bleed);
+  height: 100%;
+  background: #334155;
+  pointer-events: none;
+  z-index: 0;
+}
+
+.qct-table[data-table-view="column"] .qct-thead-row-main .qct-th-supplier {
+  border-right: var(--qct-firm-divider) !important;
+}
+
+.qct-table[data-table-view="column"] .qct-thead-row-sub .qct-th-supplier-sub-divider {
+  border-right: var(--qct-firm-divider) !important;
+}
+
+.qct-table[data-table-view="column"] tbody .qct-td-firm-divider {
+  border-right: var(--qct-firm-divider) !important;
+}
+
+.qct-table[data-table-view="column"] tbody .qct-tr-total .qct-td-total-row.qct-td-firm-divider {
+  border-right: var(--qct-firm-divider) !important;
+}
+
+.qct-table[data-table-view="column"] thead .qct-th.qct-th-select,
+.qct-table[data-table-view="column"] tbody .qct-td.qct-td-select {
+  box-sizing: border-box;
+}
+
+/* Kolon görünümü: Seç sütunu sabit genişlik; ... yok, tutar küçük rakamla sığıyor */
+.qct-table[data-table-view="column"] .qct-col-select {
+  width: var(--qct-col-select-w);
+  min-width: var(--qct-col-select-w);
+  max-width: var(--qct-col-select-w);
+  box-sizing: border-box;
+}
+
+.qct-table[data-table-view="column"] thead .qct-th.qct-col-select {
+  font-size: 12px;
+  padding-left: 6px;
+  padding-right: 6px;
+}
+
+.qct-table[data-table-view="column"] tbody .qct-tr-total .qct-td-total-selected {
+  text-align: center;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+  font-size: var(--qct-grand-row-figure-size);
+  font-weight: 700;
+  line-height: 1.35;
+  letter-spacing: 0.02em;
+  padding: 10px 4px 11px;
+  vertical-align: middle;
+  box-shadow: inset 0 -2px 0 0 rgba(52, 211, 153, 0.75);
+}
+
+.qct-table[data-table-view="column"] tbody .qct-tr-total .qct-td-total-unit-aggregate {
+  text-align: center;
+}
+
+/* Başlık satırları — realcss */
+.qct-thead-row-main .qct-th {
+  background: #334155;
+  color: #ffffff;
+  text-align: center;
+  padding: 16px 12px;
+  font-weight: 600;
+  border-right: 4px solid #64748b;
+  font-family: Outfit, Inter, sans-serif;
+}
+
+.qct-thead-row-sub .qct-th {
+  background: #475569;
+  color: #ffffff;
+  padding: 12px 10px;
+  font-weight: 500;
+  border-right: 1px solid #94a3b8;
+  font-family: Outfit, Inter, sans-serif;
+}
+
+/* Gövde hücreleri — realcss padding / tipografi */
+.qct-td {
+  padding: 20px 16px;
+  border-bottom: 1px solid #e5e7eb;
+  border-right: 1px solid #e5e7eb;
+  vertical-align: middle;
+  color: #374151;
+}
+
+.qct-th.qct-th-select,
+.qct-td.qct-td-select {
+  text-align: center;
+  vertical-align: middle;
+}
+
+.qct-td.qct-td-select {
+  padding-left: 10px;
+  padding-right: 10px;
+}
+
+.qct-table[data-table-view="row"] thead .qct-thead-row-sub th:last-child {
+  text-align: center;
+  vertical-align: middle;
+}
+
+/* Satır görünümü — KDV sonu (gövde): beyaz şerit + dışta gri; başlık diğer th ile aynı */
+.qct-table[data-table-view="row"] tbody .qct-td.qct-td-left-group-end {
+  border-right: 3px solid var(--qct-kdv-divider-white);
+  box-shadow:
+    2px 0 0 0 var(--qct-kdv-slate-outer),
+    4px 0 14px -6px rgba(15, 23, 42, 0.08);
+}
+
+.qct-table[data-table-view="column"] tbody .qct-sticky-col-0,
+.qct-table[data-table-view="row"] tbody .qct-sticky-col-0 {
+  padding: 20px 6px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+  color: #64748b;
+}
+
+.qct-table[data-table-view="column"] tbody .qct-sticky-col-1,
+.qct-table[data-table-view="row"] tbody .qct-sticky-col-1 {
+  padding: 20px 24px;
+  font-weight: 600;
+  color: #1f2937;
+}
+
+.qct-table[data-table-view="column"] tbody .qct-sticky-col-2,
+.qct-table[data-table-view="row"] tbody .qct-sticky-col-2 {
+  padding: 20px 16px;
+  font-weight: 600;
+  color: #374151;
+}
+
+.qct-table[data-table-view="column"] tbody .qct-sticky-col-3,
+.qct-table[data-table-view="row"] tbody .qct-sticky-col-3 {
+  padding: 20px 16px;
+  text-align: center;
+  font-weight: 600;
+  color: #1f2937;
+}
+
+.qct-table[data-table-view="column"] tbody .qct-sticky-col-4,
+.qct-table[data-table-view="column"] tbody .qct-sticky-col-5,
+.qct-table[data-table-view="column"] tbody .qct-sticky-col-6,
+.qct-table[data-table-view="row"] tbody .qct-sticky-col-4,
+.qct-table[data-table-view="row"] tbody .qct-sticky-col-5,
+.qct-table[data-table-view="row"] tbody .qct-sticky-col-6 {
+  padding: 20px 16px;
+  text-align: center;
+  color: #374151;
+}
+
+/* Satır görünümü — firma adı (kolon modda başlıkta); tipografi kod sütununa yakın */
+.qct-table[data-table-view="row"] tbody .qct-col-firma {
+  padding: 20px 16px;
+  font-weight: 600;
+  color: #374151;
+}
+
+.qct-td-price {
+  text-align: right;
+  font-size: 14px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  color: #111827;
+}
+
+.qct-td-total {
+  font-size: 14px;
+  font-weight: 700;
+  color: #111827;
+  letter-spacing: 0.02em;
+}
+
+/* Tutar + ₺/sembol: uzun tutarlarda satır kırılınca sembolün alta kaymasını önler */
+.qct-money {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.35em;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.qct-money__sym {
+  flex-shrink: 0;
+  line-height: 1;
+}
+
+.qct-table[data-table-view="column"] thead .qct-th.qct-col-unit-price,
+.qct-table[data-table-view="column"] thead .qct-th.qct-col-total,
+.qct-table[data-table-view="column"] tbody .qct-col-unit-price,
+.qct-table[data-table-view="column"] tbody .qct-col-total {
+  width: 0.0001%;
+  min-width: min-content;
+  max-width: none;
+  box-sizing: border-box;
+  text-align: center;
+  vertical-align: middle;
+  white-space: nowrap;
+  overflow-wrap: normal;
+  word-break: normal;
+}
+
+.qct-table[data-table-view="column"] .qct-td-price,
+.qct-table[data-table-view="column"] .qct-td-total {
+  text-align: center;
+}
+
+.qct-table[data-table-view="column"] .qct-col-unit-price .qct-money,
+.qct-table[data-table-view="column"] .qct-col-total .qct-money {
+  justify-content: center;
+  flex-wrap: nowrap;
+  white-space: nowrap;
+  max-width: max-content;
+}
+
+.qct-table[data-table-view="column"] .qct-col-unit-price .qct-money__num,
+.qct-table[data-table-view="column"] .qct-col-total .qct-money__num,
+.qct-table[data-table-view="column"] .qct-col-unit-price .qct-money__sym,
+.qct-table[data-table-view="column"] .qct-col-total .qct-money__sym {
+  white-space: nowrap;
+}
+
+.qct-table[data-table-view="column"] thead .qct-th.qct-col-termin,
+.qct-table[data-table-view="column"] tbody .qct-col-termin {
+  text-align: center;
+  width: 0.0001%;
+  min-width: min-content;
+  box-sizing: border-box;
+}
+
+/* Kolon + satır: firma teklif hücreleri (data-supplier-id) — tam ortada */
+.qct-table[data-table-view="column"] th[data-supplier-id],
+.qct-table[data-table-view="column"] td[data-supplier-id],
+.qct-table[data-table-view="row"] td[data-supplier-id] {
+  text-align: center;
+  vertical-align: middle;
+}
+
+.qct-table[data-table-view="column"] td[data-supplier-id] .qct-money,
+.qct-table[data-table-view="row"] td[data-supplier-id] .qct-money {
+  justify-content: center;
+}
+
+.qct-table[data-table-view="row"] .qct-thead-row-sub .qct-th:nth-child(n + 8) {
+  text-align: center;
+}
+
+/* GENEL TOPLAM satırı — toplam fiyat + tüm kalemler birim fiyat toplamı (aynı punto) */
+.qct-tr-total .qct-td-total-amount,
+.qct-tr-total .qct-td-total-unit-aggregate {
+  font-size: var(--qct-grand-row-figure-size);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.02em;
+}
+
+.qct-col-qty {
+  text-align: center;
+}
+
+.qct-tr-total .qct-td {
+  background: #334155;
+  color: #ffffff;
+  font-weight: 700;
+}
+
+.qct-table[data-table-view="column"] tbody .qct-tr-total .qct-td {
+  border-bottom: 1px solid #64748b;
+  border-right: 1px solid #64748b;
+}
+
+.qct-td-total-label {
+  padding: 20px 24px;
+  font-family: Outfit, Inter, sans-serif;
+}
+
+.qct-tr-sep .qct-td-sep {
+  height: 10px;
+  padding: 0;
+  border: 0;
+  background: #f8f7f6;
+}
+
+.qct-table[data-table-view="column"]
+  tbody
+  tr.qct-tr-even:not(.qct-tr-total)
+  > .qct-td:not(.price-min):not(.price-max):not(.qct-td--no-offer) {
+  background-color: var(--qct-row-bg-even);
+}
+
+.qct-table[data-table-view="column"]
+  tbody
+  tr.qct-tr-odd:not(.qct-tr-total)
+  > .qct-td:not(.price-min):not(.price-max):not(.qct-td--no-offer) {
+  background-color: var(--qct-row-bg-odd);
+}
+
+.qct-table[data-table-view="row"]
+  tbody
+  tr.qct-tr-even:not(.qct-tr-sep):not(.qct-tr-total)
+  > .qct-td:not(.price-min):not(.price-max) {
+  background-color: var(--qct-row-bg-even);
+}
+
+.qct-table[data-table-view="row"]
+  tbody
+  tr.qct-tr-odd:not(.qct-tr-sep):not(.qct-tr-total)
+  > .qct-td:not(.price-min):not(.price-max) {
+  background-color: var(--qct-row-bg-odd);
+}
+
+/* Firma vurgusu — tablo: saf beyazı “parlatmak” mümkün olmadığı için açık mavi yıkama (silik gri yok) */
+.qct-table[data-table-view="column"]
+  tbody
+  tr:not(.qct-tr-total)
+  td.qct-td.qct-firm-hover[data-supplier-id] {
+  box-shadow: inset 0 0 0 9999px var(--qct-firm-hover-table-wash);
+}
+
+.qct-table[data-table-view="column"]
+  tbody
+  tr:not(.qct-tr-total)
+  td.qct-firm-hover.price-min[data-supplier-id],
+.qct-table[data-table-view="column"]
+  tbody
+  tr:not(.qct-tr-total)
+  td.qct-firm-hover.price-max[data-supplier-id] {
+  box-shadow: inset 0 0 0 9999px var(--qct-firm-hover-table-wash-strong);
+}
+
+.qct-table[data-table-view="row"] tbody tr.qct-tr-even:not(.qct-tr-sep):hover td[data-supplier-id],
+.qct-table[data-table-view="row"] tbody tr.qct-tr-odd:not(.qct-tr-sep):hover td[data-supplier-id] {
+  box-shadow: inset 0 0 0 9999px var(--qct-firm-hover-table-wash);
+}
+
+/* Kart: hover’da hafif canlanma — gökyüzü gradient + kaldırma gölgesi (karartma yok) */
+.qct-wrapper[data-view-mode="card"] .qct-quote-row[data-supplier-id] {
+  transition:
+    box-shadow 0.2s ease,
+    border-color 0.2s ease,
+    background 0.2s ease;
+}
+
+.qct-wrapper[data-view-mode="card"] .qct-quote-row.qct-firm-hover[data-supplier-id] {
+  background: linear-gradient(165deg, #ffffff 0%, #f0f9ff 55%, #e0f2fe 100%);
+  border-color: #93c5fd;
+  box-shadow: 0 6px 22px rgba(14, 165, 233, 0.14);
+}
+
+.qct-wrapper[data-view-mode="card"] .qct-quote-row.qct-firm-hover.price-min[data-supplier-id] {
+  background: linear-gradient(
+    165deg,
+    rgba(254, 252, 232, 1) 0%,
+    rgba(254, 243, 199, 0.95) 50%,
+    rgba(253, 230, 138, 0.55) 100%
+  );
+  border-color: rgba(234, 179, 8, 0.55);
+  box-shadow:
+    0 6px 20px rgba(234, 179, 8, 0.22),
+    inset 3px 0 0 0 var(--qct-price-min);
+}
+
+.qct-wrapper[data-view-mode="card"] .qct-quote-row.qct-firm-hover.price-max[data-supplier-id] {
+  background: linear-gradient(
+    165deg,
+    #ffffff 0%,
+    rgba(254, 242, 242, 0.98) 45%,
+    rgba(254, 226, 226, 0.65) 100%
+  );
+  border-color: rgba(248, 113, 113, 0.45);
+  box-shadow:
+    0 6px 20px rgba(248, 113, 113, 0.16),
+    inset 3px 0 0 0 var(--qct-price-max);
+}
+
+.qct-footer {
+  padding: 20px 24px;
+  background: #f8fafc;
+  border-top: 1px solid #e2e8f0;
+}
+
+.qct-footer-content {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
+/* Para birimi — mobilde özet satırı + açılır seçim; geniş ekranda klasik satır */
+.qct-currency-details {
+  border: none;
+  margin: 0;
+  padding: 0;
+  min-width: 0;
+}
+
+.qct-currency-details__summary {
+  list-style: none;
+  cursor: pointer;
+  user-select: none;
+  display: flex;
+  width: 100%;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 10px;
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 10px;
+  font-size: 12px;
+  font-weight: 600;
+  color: #475569;
+  box-sizing: border-box;
+}
+
+.qct-currency-details__summary::-webkit-details-marker {
+  display: none;
+}
+
+.qct-currency-details__summary::after {
+  content: "";
+  display: inline-block;
+  flex-shrink: 0;
+  width: 0.4em;
+  height: 0.4em;
+  margin-left: auto;
+  border-right: 2px solid currentColor;
+  border-bottom: 2px solid currentColor;
+  transform: rotate(45deg);
+  transition: transform 0.2s ease;
+  vertical-align: 0.09em;
+  opacity: 0.55;
+}
+
+.qct-currency-details[open] .qct-currency-details__summary::after {
+  transform: rotate(-135deg);
+  vertical-align: -0.04em;
+}
+
+.qct-currency-details__summary-inner {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  flex: 1;
+}
+
+.qct-currency-details__summary-text {
+  flex-shrink: 0;
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: #94a3b8;
+}
+
+.qct-currency-details__summary-current {
+  font-size: 13px;
+  font-weight: 700;
+  color: #0f172a;
+  font-variant-numeric: tabular-nums;
+}
+
+.qct-currency-details__body {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+/* TRY dışı: butonların sağında kur (masaüstü gövdesi) */
+.qct-currency-rate--desktop {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 0.35em;
+  font-size: 12px;
+  font-weight: 600;
+  color: #64748b;
+  font-variant-numeric: tabular-nums;
+  flex-shrink: 0;
+  margin-left: 2px;
+}
+
+.qct-currency-rate__main {
+  white-space: nowrap;
+}
+
+.qct-currency-rate__date {
+  font-weight: 500;
+  color: #94a3b8;
+  white-space: nowrap;
+}
+
+.qct-currency-rate--desktop .qct-currency-rate__date {
+  font-size: 0.78em;
+}
+
+.qct-currency-rate--mobile .qct-currency-rate__date {
+  font-size: 8px;
+  line-height: 1.2;
+}
+
+.qct-currency-mobile__summary-stack {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  min-width: 0;
+  flex: 1;
+}
+
+.qct-currency-rate--mobile {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 0.25em;
+  font-size: 9px;
+  line-height: 1.25;
+  font-weight: 500;
+  color: #94a3b8;
+  font-variant-numeric: tabular-nums;
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  box-sizing: border-box;
+}
+
+.qct-currency-rate--mobile .qct-currency-rate__main,
+.qct-currency-rate--mobile .qct-currency-rate__date {
+  white-space: normal;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+  max-width: 100%;
+}
+
+.qct-currency-details__desktop-label {
+  margin-right: 0;
+}
+
+@media (min-width: 1025px) {
+  .qct-currency-details__summary {
+    display: none !important;
+  }
+
+  .qct-currency-details__body {
+    display: flex !important;
+  }
+}
+
+.qct-currency-mobile-field {
+  display: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+  box-sizing: border-box;
+}
+
+.qct-currency-mobile {
+  display: none;
+  margin: 0;
+  box-sizing: border-box;
+}
+
+@media (max-width: 1024px) {
+  .qct-currency-details__desktop-label {
+    display: none !important;
+  }
+
+  .qct-currency-details__body {
+    margin-top: 8px;
+    padding-top: 8px;
+    border-top: 1px solid #e8edf3;
+  }
+
+  .qct-currency-details:not([open]) .qct-currency-details__body {
+    margin-top: 0;
+    padding-top: 0;
+    border-top: none;
+  }
+
+  /* Alt şerit: iki eşit sütun — seçilenler toplamı (fieldset/legend) + para birimi (aynı yükseklik) */
+  .qct-footer {
+    padding: 12px 14px;
+    overflow: visible;
+  }
+
+  .qct-footer-content {
+    --qct-footer-mobile-control-h: 44px;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 8px;
+    align-items: stretch;
+    min-width: 0;
+    width: 100%;
+    max-width: 100%;
+    box-sizing: border-box;
+  }
+
+  .qct-currency-details {
+    display: none !important;
+  }
+
+  #qctCurrencyRateMobile {
+    display: none !important;
+  }
+
+  #selectedTotal .qct-money__sym {
+    display: none !important;
+  }
+
+  #selectedTotal .qct-money {
+    justify-content: center;
+  }
+
+  .qct-currency-mobile-field {
+    display: flex !important;
+    flex-direction: column;
+    margin: 0;
+    min-width: 0;
+    width: 100%;
+    min-height: 0;
+    padding: 0.35rem 0.5rem 0.5rem;
+    border: 1px solid #94a3b8;
+    border-radius: 10px;
+    background: #ffffff;
+    box-sizing: border-box;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.9);
+    order: 2;
+  }
+
+  /* Native <select> yerine: seçenekler tetikleyicinin hemen üstünde (ekran ortasındaki OS picker yok) */
+  .qct-currency-mobile {
+    display: flex !important;
+    flex-direction: column;
+    flex: 1 1 auto;
+    position: relative;
+    min-width: 0;
+    width: 100%;
+    max-width: none;
+    min-height: 0;
+  }
+
+  .qct-currency-mobile > summary {
+    list-style: none;
+    cursor: pointer;
+  }
+
+  .qct-currency-mobile > summary::-webkit-details-marker {
+    display: none;
+  }
+
+  .qct-currency-mobile > summary.qct-currency-select--mobile {
+    display: flex !important;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 8px;
+    width: 100%;
+    min-width: 0;
+    flex: 1 1 auto;
+    min-height: var(--qct-footer-mobile-control-h);
+    height: auto;
+    margin: 0;
+    padding: 8px 2.25rem 8px 10px;
+    font-size: 13px;
+    font-weight: 600;
+    font-family: inherit;
+    line-height: 1.2;
+    color: #0f172a;
+    background-color: #f8fafc;
+    border: 1px solid #cbd5e1;
+    border-radius: 8px;
+    box-shadow: inset 0 1px 2px rgba(15, 23, 42, 0.04);
+    box-sizing: border-box;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'%3E%3Cpath fill='%23475569' d='M2.5 4L6 7.5 9.5 4'/%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: right 0.65rem top 0.65rem;
+    background-size: 12px;
+  }
+
+  .qct-currency-mobile > summary.qct-currency-select--mobile:focus {
+    outline: none;
+    border-color: #475569;
+    box-shadow: 0 0 0 2px rgba(71, 85, 105, 0.18);
+  }
+
+  .qct-currency-mobile__panel {
+    position: absolute;
+    bottom: 100%;
+    left: 0;
+    right: 0;
+    margin-bottom: 6px;
+    padding: 6px;
+    border-radius: 10px;
+    background: #ffffff;
+    border: 1px solid #cbd5e1;
+    box-shadow: 0 -8px 24px rgba(15, 23, 42, 0.14);
+    z-index: 60;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    box-sizing: border-box;
+  }
+
+  .qct-currency-mobile__opt {
+    display: block;
+    width: 100%;
+    text-align: left;
+    padding: 10px 12px;
+    border: 0;
+    border-radius: 8px;
+    background: #f1f5f9;
+    color: #334155;
+    font-size: 13px;
+    font-weight: 600;
+    font-family: inherit;
+    cursor: pointer;
+    transition: background 0.15s ease;
+  }
+
+  .qct-currency-mobile__opt:hover {
+    background: #e2e8f0;
+  }
+
+  .qct-currency-mobile__opt.active {
+    background: #475569;
+    color: #ffffff;
+  }
+
+  fieldset.qct-selected-total-box {
+    order: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    margin: 0;
+    min-width: 0;
+    width: 100%;
+    min-height: 0;
+    padding: 0.35rem 0.5rem 0.5rem;
+    text-align: center;
+    border: 1px solid #94a3b8;
+    border-radius: 10px;
+    background: #ffffff;
+    box-sizing: border-box;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.9);
+  }
+
+  .qct-selected-total {
+    margin-left: 0;
+    font-size: calc(var(--qct-emphasis-total-size) - 3px);
+    max-width: 100%;
+    overflow-wrap: anywhere;
+    word-break: break-word;
+  }
+
+  .qct-currency-mobile__summary-stack {
+    width: 100%;
+    max-width: 100%;
+  }
+
+  .qct-footer-field-legend {
+    font-size: 10px;
+    letter-spacing: 0.06em;
+    background: #ffffff;
+    max-width: 100%;
+    overflow-wrap: break-word;
+  }
+}
+
+.qct-footer-label {
+  font-size: 15px;
+  font-weight: 600;
+  color: #374151;
+  margin-right: 0.5rem;
+}
+
+.qct-currency-buttons {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.qct-currency-btn {
+  border-radius: 8px;
+  font-weight: 600;
+  transition: background-color 0.2s ease, color 0.2s ease;
+  cursor: pointer;
+  padding: 8px 14px;
+  background: #ffffff;
+  color: #64748b;
+  border: 2px solid #e2e8f0;
+  font-family: Inter, sans-serif;
+}
+
+.qct-currency-btn.active {
+  background: #475569;
+  color: #ffffff;
+  border-color: #475569;
+}
+
+.qct-footer-field-legend {
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: #64748b;
+  padding: 0 6px;
+}
+
+/* Türkçe: SEÇİLENLER — uppercase İ→I bozar; etiket HTML’de büyük harf */
+fieldset.qct-selected-total-box > legend.qct-footer-field-legend {
+  text-transform: none;
+}
+
+/* PC’de solda caption; mobilde legend — caption yalnızca geniş ekranda gösterilir */
+.qct-selected-total-caption {
+  display: none;
+}
+
+.qct-selected-total {
+  margin-left: 0;
+  font-size: var(--qct-emphasis-total-size);
+  font-weight: 800;
+  color: #0f172a;
+  letter-spacing: 0.02em;
+  font-variant-numeric: tabular-nums;
+}
+
+@media (min-width: 1025px) {
+  fieldset.qct-selected-total-box {
+    position: relative;
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    text-align: right;
+    padding: 10px 14px 12px;
+    border: 1px solid #cbd5e1;
+    border-left: 3px solid #059669;
+    border-radius: 12px;
+    background: linear-gradient(180deg, #f8fafc 0%, #ffffff 100%);
+    box-shadow: 0 2px 10px rgba(15, 23, 42, 0.07);
+    box-sizing: border-box;
+    flex-shrink: 0;
+    margin-inline: 0;
+    min-width: 0;
+  }
+
+  /* Legend yerine görsel etiket: solda caption; legend yalnızca erişilebilir isim için */
+  fieldset.qct-selected-total-box .qct-selected-total-legend {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+    border: 0;
+  }
+
+  fieldset.qct-selected-total-box .qct-selected-total-caption {
+    display: block;
+    flex: 1 1 auto;
+    min-width: 0;
+    text-align: left;
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    /* uppercase Türkçe İ → I bozar; metin HTML’de SEÇİLENLER */
+    text-transform: none;
+    color: #64748b;
+    padding: 0 8px 0 0;
+    line-height: 1.25;
+  }
+
+  fieldset.qct-selected-total-box .qct-selected-total {
+    flex-shrink: 0;
+    margin-left: 0;
+  }
+}
+
+.qct-hidden {
+  display: none !important;
+}
+
+.qct-context-menu {
+  position: fixed;
+  z-index: 9999;
+  min-width: 220px;
+  background: #ffffff;
+  border: 1px solid #dbe3ea;
+  border-radius: 10px;
+  box-shadow: 0 12px 30px rgba(15, 23, 42, 0.16);
+  padding: 6px;
+}
+
+.qct-context-menu-item {
+  display: block;
+  width: 100%;
+  border: 0;
+  background: transparent;
+  text-align: left;
+  padding: 10px 12px;
+  border-radius: 8px;
+  cursor: pointer;
+  color: #334155;
+  font-size: 14px;
+}
+
+.qct-context-menu-item:hover {
+  background: #f1f5f9;
+}
+
+.font-heading {
+  font-family: Outfit, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+
+.font-numbers {
+  font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  font-size: 14px;
+  font-weight: 500;
+  letter-spacing: 0.02em;
+}
+
+.font-table-header {
+  font-family: Outfit, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  font-weight: 500;
+  letter-spacing: 0.01em;
+}
+
+.sticky {
+  position: sticky;
+  left: 0;
+}
+
+thead th.sticky {
+  z-index: 10;
+}
+
+tbody td.sticky {
+  z-index: 5;
+}
+
+.overflow-x-auto {
+  scroll-behavior: smooth;
+  -webkit-overflow-scrolling: touch;
+}
+
+.currency-btn {
+  border-radius: 8px;
+  font-weight: 600;
+  transition: background-color 0.2s ease, color 0.2s ease;
+  cursor: pointer;
+  padding: 8px 14px;
+  background: #ffffff;
+  color: #64748b;
+  border: 2px solid #e2e8f0;
+  font-family: Inter, sans-serif;
+}
+
+.currency-btn.active {
+  background: #475569;
+  color: #ffffff;
+  border-color: #475569;
+}
+
+.select-btn {
+  width: 32px;
+  height: 32px;
+  border-radius: 999px;
+  border: 2px solid #cbd5e1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  vertical-align: middle;
+  transition: background-color 0.2s ease, border-color 0.2s ease;
+  cursor: pointer;
+  margin: 0 auto;
+  background: #ffffff;
+  color: #ffffff;
+  font-weight: 700;
+  font-family: Inter, sans-serif;
+}
+
+.select-btn.selected {
+  background: #059669;
+  border-color: #059669;
+  color: #ffffff;
+}
+
+.price-min {
+  background: var(--qct-price-min);
+  color: #854d0e;
+  font-weight: 700;
+}
+
+.price-max {
+  background: var(--qct-price-max);
+  color: #991b1b;
+  font-weight: 700;
+}
+
+/* Teklif miktarı talepten düşük / yüksek; teslim tarihi istenenden geç */
+.qct-qty-below-request,
+.qct-termin-late {
+  color: #dc2626 !important;
+  font-weight: 700;
+}
+
+/* Teklif miktarı talep miktarından yüksek — mor (yalnızca rakam/metin) */
+.qct-qty-above-request {
+  color: #a855f7 !important;
+  font-weight: 700;
+}
+
+tr.bg-slate-700 td.qct-qty-below-request,
+tr.bg-slate-700 td.qct-termin-late {
+  color: #f87171 !important;
+}
+
+tr.bg-slate-700 td.qct-qty-above-request {
+  color: #d8b4fe !important;
+}
+
+tr.bg-slate-700 td.price-min {
+  background: rgba(250, 204, 21, 0.25) !important;
+  color: #fbbf24;
+  border-left: 3px solid rgba(250, 204, 21, 0.6);
+  border-right: 3px solid rgba(250, 204, 21, 0.6);
+  font-weight: 700;
+}
+
+tr.bg-slate-700 td.price-max {
+  background: rgba(239, 68, 68, 0.25) !important;
+  color: #f87171;
+  border-left: 3px solid rgba(239, 68, 68, 0.6);
+  border-right: 3px solid rgba(239, 68, 68, 0.6);
+  font-weight: 700;
+}
+
+tbody tr {
+  border-bottom: 1px solid #e5e7eb;
+}
+
+tbody tr.bg-slate-700 {
+  border-bottom: none;
+}
+
+/* Yapışkan thead iç çizgi — realcss (col-6 gölgesi yukarıda birleşik) */
+.qct-table[data-table-view="column"] thead .qct-sticky-col-0,
+.qct-table[data-table-view="column"] thead .qct-sticky-col-1,
+.qct-table[data-table-view="column"] thead .qct-sticky-col-2,
+.qct-table[data-table-view="column"] thead .qct-sticky-col-3,
+.qct-table[data-table-view="column"] thead .qct-sticky-col-4,
+.qct-table[data-table-view="column"] thead .qct-sticky-col-5 {
+  box-shadow: inset -1px 0 0 #94a3b8;
+}
+
+/* Üst şerit — dar ekran: işlemler <details> ile kısılabilir (PC’de özet gizli, panel hep açık — JS) */
+@media (max-width: 1024px) {
+  .qct-header {
+    padding: 12px 14px;
+  }
+
+  .qct-header-top {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 10px;
+  }
+
+  .qct-title {
+    font-size: clamp(1.05rem, 4vw, 1.4rem);
+    line-height: 1.25;
+  }
+
+  .qct-header-details {
+    width: 100%;
+  }
+
+  .qct-header-details__summary {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    width: 100%;
+    box-sizing: border-box;
+    padding: 10px 14px;
+    border-radius: 10px;
+    border: 1px solid #dbe3ea;
+    background: #f8fafc;
+    font-size: 14px;
+    font-weight: 600;
+    color: #334155;
+  }
+
+  .qct-header-details .qct-header-actions {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    flex-wrap: nowrap;
+    gap: 8px;
+    margin-top: 10px;
+    padding-top: 2px;
+  }
+
+  .qct-header-details .qct-header-actions__views {
+    display: flex;
+    flex-direction: row;
+    flex-wrap: nowrap;
+    gap: 6px;
+    width: 100%;
+    min-width: 0;
+  }
+
+  .qct-header-details .qct-header-actions__views > .qct-btn {
+    flex: 1 1 0;
+    min-width: 0;
+    padding: 8px 4px;
+    font-size: 11px;
+    line-height: 1.2;
+    text-align: center;
+  }
+
+  .qct-header-details .qct-download-group {
+    display: flex;
+    flex-direction: row;
+    flex-wrap: nowrap;
+    width: 100%;
+    min-width: 0;
+    gap: 6px;
+    align-items: stretch;
+  }
+
+  /* Uzun etiket: İndirme satırı — Link/Yazdır’dan daha geniş pay (dar sütun görünümü) */
+  .qct-header-details .qct-download-group > .qct-download-menu {
+    flex: 1.75 1 0;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    align-self: stretch;
+  }
+
+  /* Yazdır’da 1px border var; aynı kutu modeli için görünmez kenarlık */
+  .qct-header-details .qct-download-group > .qct-btn.qct-btn-primary {
+    border: 1px solid #2563eb;
+  }
+
+  .qct-header-details .qct-download-group > .qct-btn {
+    flex: 1 1 0;
+    min-width: 0;
+    padding: 8px 4px;
+    font-size: 11px;
+    line-height: 1.2;
+    text-align: center;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    box-sizing: border-box;
+  }
+
+  .qct-header-details .qct-download-menu > summary.qct-btn-download {
+    display: flex;
+    flex: 1 1 auto;
+    align-items: center;
+    justify-content: center;
+    align-self: stretch;
+    min-height: 100%;
+    width: 100%;
+    box-sizing: border-box;
+    padding: 8px 6px;
+    font-size: 11px;
+    line-height: 1.2;
+    text-align: center;
+    white-space: normal;
+    border: 1px solid #ea580c;
+  }
+
+  .qct-header-actions .qct-btn {
+    flex: 0 1 auto;
+    min-width: 0;
+  }
+}
+
+/* Mobil — realcss ölçekleri + yapışkan genişlik override */
+@media (max-width: 768px) {
+  .qct-wrapper {
+    padding: 8px;
+  }
+
+  .qct-card {
+    border-radius: 12px;
+  }
+
+  .qct-header {
+    padding: 10px 10px 8px;
+  }
+
+  .qct-title {
+    font-size: 1.15rem;
+  }
+
+  .qct-header-details__summary {
+    padding: 9px 12px;
+    font-size: 13px;
+  }
+
+  .qct-header-details .qct-header-actions__views > .qct-btn {
+    font-size: 10px;
+    padding: 7px 3px;
+  }
+
+  .qct-header-details .qct-download-group > .qct-btn,
+  .qct-header-details .qct-download-menu > summary.qct-btn-download {
+    font-size: 10px;
+    padding: 7px 4px;
+  }
+
+  .qct-table[data-table-view="column"] {
+    min-width: 1100px;
+  }
+
+  .qct-thead-row-main .qct-th,
+  .qct-thead-row-sub .qct-th {
+    padding: 10px 8px;
+    font-size: 12px;
+  }
+
+  .qct-table[data-table-view="column"] {
+    --qct-sticky-w0: 36px;
+    --qct-sticky-w1: 220px;
+    --qct-sticky-w2: 120px;
+    --qct-sticky-w3: 70px;
+    --qct-sticky-w4: 70px;
+    --qct-sticky-w5: 110px;
+    --qct-sticky-w6: 80px;
+  }
+
+  .qct-table[data-table-view="column"] tbody .qct-sticky-col-0,
+  .qct-table[data-table-view="row"] tbody .qct-sticky-col-0 {
+    padding: 12px 4px;
+    font-size: 12px;
+  }
+
+  .qct-table[data-table-view="column"] tbody .qct-sticky-col-1,
+  .qct-table[data-table-view="row"] tbody .qct-sticky-col-1 {
+    padding: 12px 10px;
+    font-size: 12px;
+  }
+
+  .qct-table[data-table-view="column"] tbody .qct-sticky-col-2,
+  .qct-table[data-table-view="column"] tbody .qct-sticky-col-3,
+  .qct-table[data-table-view="column"] tbody .qct-sticky-col-4,
+  .qct-table[data-table-view="column"] tbody .qct-sticky-col-5,
+  .qct-table[data-table-view="column"] tbody .qct-sticky-col-6,
+  .qct-table[data-table-view="row"] tbody .qct-sticky-col-2,
+  .qct-table[data-table-view="row"] tbody .qct-sticky-col-3,
+  .qct-table[data-table-view="row"] tbody .qct-sticky-col-4,
+  .qct-table[data-table-view="row"] tbody .qct-sticky-col-5,
+  .qct-table[data-table-view="row"] tbody .qct-sticky-col-6 {
+    padding: 12px 10px;
+    font-size: 12px;
+  }
+
+  .qct-table[data-table-view="row"] tbody .qct-col-firma {
+    padding: 12px 10px;
+    font-size: 12px;
+  }
+
+  .qct-td {
+    padding: 12px 10px;
+    font-size: 12px;
+  }
+
+  .select-btn {
+    width: 28px;
+    height: 28px;
+  }
+
+  .qct-footer {
+    padding: 10px 8px;
+  }
+
+  .qct-footer-content {
+    --qct-footer-mobile-control-h: 38px;
+    gap: 6px;
+  }
+
+  .qct-currency-buttons {
+    width: 100%;
+    flex-wrap: nowrap;
+    gap: 6px;
+  }
+
+  .qct-currency-btn {
+    padding: 5px 6px;
+    font-size: 11px;
+    flex: 1 1 0;
+    min-width: 0;
+    border-radius: 6px;
+    border-width: 1px;
+  }
+
+  .qct-currency-mobile > summary.qct-currency-select--mobile {
+    font-size: 12px;
+    padding-right: 2rem;
+  }
+
+  .qct-selected-total {
+    display: inline-block;
+    margin-left: 0;
+    font-size: calc(var(--qct-emphasis-total-size) - 4px);
+    max-width: 100%;
+    overflow-wrap: anywhere;
+    word-break: break-word;
+  }
+}
+
+/* Kolon görünümü — masaüstünde sticky kapat (buton: .qct-column-sticky-off kökte) */
+.qct-wrapper.qct-column-sticky-off .qct-table[data-table-view="column"] .qct-thead-row-main .qct-th-sticky-group,
+.qct-wrapper.qct-column-sticky-off .qct-table[data-table-view="column"] tbody .qct-tr-total .qct-td-sticky-group {
+  position: static;
+  left: auto;
+  z-index: auto;
+}
+
+.qct-wrapper.qct-column-sticky-off .qct-table[data-table-view="column"] thead .qct-sticky-col-0,
+.qct-wrapper.qct-column-sticky-off .qct-table[data-table-view="column"] thead .qct-sticky-col-1,
+.qct-wrapper.qct-column-sticky-off .qct-table[data-table-view="column"] thead .qct-sticky-col-2,
+.qct-wrapper.qct-column-sticky-off .qct-table[data-table-view="column"] thead .qct-sticky-col-3,
+.qct-wrapper.qct-column-sticky-off .qct-table[data-table-view="column"] thead .qct-sticky-col-4,
+.qct-wrapper.qct-column-sticky-off .qct-table[data-table-view="column"] thead .qct-sticky-col-5,
+.qct-wrapper.qct-column-sticky-off .qct-table[data-table-view="column"] thead .qct-sticky-col-6,
+.qct-wrapper.qct-column-sticky-off .qct-table[data-table-view="column"] tbody .qct-sticky-col-0,
+.qct-wrapper.qct-column-sticky-off .qct-table[data-table-view="column"] tbody .qct-sticky-col-1,
+.qct-wrapper.qct-column-sticky-off .qct-table[data-table-view="column"] tbody .qct-sticky-col-2,
+.qct-wrapper.qct-column-sticky-off .qct-table[data-table-view="column"] tbody .qct-sticky-col-3,
+.qct-wrapper.qct-column-sticky-off .qct-table[data-table-view="column"] tbody .qct-sticky-col-4,
+.qct-wrapper.qct-column-sticky-off .qct-table[data-table-view="column"] tbody .qct-sticky-col-5,
+.qct-wrapper.qct-column-sticky-off .qct-table[data-table-view="column"] tbody .qct-sticky-col-6 {
+  position: static;
+  left: auto;
+  will-change: auto;
+}
+
+.qct-wrapper.qct-column-sticky-off .qct-table[data-table-view="column"] .qct-thead-row-main .qct-th-sticky-group::after,
+.qct-wrapper.qct-column-sticky-off .qct-table[data-table-view="column"] thead .qct-sticky-col-6::after,
+.qct-wrapper.qct-column-sticky-off .qct-table[data-table-view="column"] tbody .qct-tr-even .qct-sticky-col-6::after,
+.qct-wrapper.qct-column-sticky-off .qct-table[data-table-view="column"] tbody .qct-tr-odd .qct-sticky-col-6::after,
+.qct-wrapper.qct-column-sticky-off .qct-table[data-table-view="column"] tbody .qct-tr-total .qct-td-sticky-group::after {
+  display: none;
+}
+
+/* Kolon + geniş ekran: malzeme başlıklarında sağ tık → sticky aç/kapa menüsü */
+@media (min-width: 1025px) {
+  .qct-table[data-table-view="column"] thead .qct-th-sticky-group,
+  .qct-table[data-table-view="column"] thead .qct-sticky-col {
+    cursor: context-menu;
+  }
+}
+
+/* Kart görünümü — tüm genişliklerde (PC dahil); tablo gizlenir */
+.qct-wrapper[data-view-mode="card"] .qct-table-scroll {
+  display: none;
+}
+
+.qct-wrapper[data-view-mode="card"] .qct-table {
+  display: none !important;
+}
+
+#qctMobileRowCards:not([hidden]) {
+  display: block;
+}
+
+.qct-mobile-cards--row {
+  padding: 0 0 8px;
+}
+
+.qct-item-card {
+  position: relative;
+  content-visibility: auto;
+  contain-intrinsic-size: auto 220px;
+  background: #ffffff;
+  border: 1px solid #e5e7eb;
+  border-radius: 12px;
+  margin-bottom: 14px;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.05);
+  overflow: hidden;
+}
+
+.qct-item-card__ribbon {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 3px;
+  height: 0;
+  border-radius: 11px 0 0 0;
+  pointer-events: none;
+  z-index: 2;
+  background: #b8c9e0;
+  box-shadow: 1px 0 4px rgba(100, 116, 150, 0.1);
+}
+
+.qct-item-card--even .qct-item-card__ribbon {
+  background: #c4a574;
+  box-shadow: 1px 0 4px rgba(140, 110, 70, 0.09);
+}
+
+.qct-item-card--even {
+  background: #fafafa;
+}
+
+.qct-item-card__head {
+  padding: 14px 14px 12px;
+  border-bottom: 1px solid #e5e7eb;
+  background: linear-gradient(180deg, #ffffff 0%, #f8fafc 100%);
+}
+
+.qct-item-card--even .qct-item-card__head {
+  background: linear-gradient(180deg, #fafafa 0%, #f1f5f9 100%);
+}
+
+/* Kart görünümü: üst blok (başlık + meta) ile teklifler aynı yatay iç boşluk; sol girinti başlık + gövde ortak */
+.qct-wrapper[data-view-mode="card"] .qct-item-card__head {
+  padding: 14px 8px 12px 11px;
+}
+
+.qct-item-card__head-row {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px 12px;
+  margin-bottom: 10px;
+}
+
+.qct-item-card--collapsed .qct-item-card__head-row {
+  margin-bottom: 0;
+}
+
+.qct-item-card__head-row .qct-item-card__title {
+  margin: 0;
+  flex: 1;
+  min-width: 0;
+}
+
+.qct-item-card__collapse-toggle {
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  margin: -4px -4px 0 0;
+  padding: 0;
+  border: 1px solid #e2e8f0;
+  border-radius: 10px;
+  background: #ffffff;
+  color: #475569;
+  cursor: pointer;
+  transition:
+    background 0.15s ease,
+    border-color 0.15s ease,
+    color 0.15s ease;
+}
+
+.qct-item-card__collapse-toggle:hover {
+  background: #f8fafc;
+  border-color: #cbd5e1;
+  color: #0f172a;
+}
+
+.qct-item-card__collapse-toggle:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 2px #ffffff, 0 0 0 4px #2563eb;
+}
+
+.qct-item-card__collapse-icon {
+  display: flex;
+  line-height: 0;
+  transition: transform 0.3s ease;
+}
+
+.qct-item-card__collapse-svg {
+  display: block;
+}
+
+.qct-item-card--collapsed .qct-item-card__collapse-icon {
+  transform: rotate(-90deg);
+}
+
+.qct-item-card__collapsible {
+  display: grid;
+  grid-template-rows: 1fr;
+  transition: grid-template-rows 0.35s ease;
+}
+
+.qct-item-card--collapsed .qct-item-card__collapsible {
+  grid-template-rows: 0fr;
+}
+
+.qct-item-card__collapsible-inner {
+  overflow: hidden;
+  min-height: 0;
+}
+
+.qct-item-card__collapsible-inner > .qct-item-card__meta-wrap,
+.qct-item-card__collapsible-inner > .qct-item-card__meta {
+  margin-top: 0;
+}
+
+.qct-item-card__meta-wrap {
+  display: block;
+  width: 100%;
+  box-sizing: border-box;
+}
+
+/* Kart: PDF/Word ile aynı ek sütunlar (Tipi–KİK, grup, marka) yalnızca geniş ekranda */
+.qct-wrapper[data-view-mode="card"] .qct-item-card__meta-col--extra {
+  display: none !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .qct-item-card__collapsible {
+    transition: none;
+  }
+
+  .qct-item-card__collapse-icon {
+    transition: none;
+  }
+}
+
+.qct-item-card__title {
+  margin: 0 0 10px;
+  font-family: Outfit, Inter, sans-serif;
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 1.35;
+  color: #0f172a;
+}
+
+.qct-item-card__meta {
+  margin: 0;
+  display: grid;
+  gap: 6px 12px;
+  font-size: 12px;
+  color: #475569;
+}
+
+.qct-item-card__meta-col {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+/* Kart: 10 alan — 5 sütun × 2 satır (sütun içi çiftler); mobilde 2 sütun, ek alanlar gizli */
+.qct-wrapper[data-view-mode="card"] .qct-item-card__meta--grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.45rem 0.75rem;
+  align-items: start;
+}
+
+/* Kart: Kod/Miktar vb. ile "Teklifler" başlığı aynı sol hizada (.qct-item-card__quotes sol padding ile eşleşir) */
+.qct-wrapper[data-view-mode="card"] .qct-item-card__meta-wrap {
+  padding-left: 5px;
+  box-sizing: border-box;
+}
+
+.qct-wrapper[data-view-mode="card"] .qct-item-card__meta {
+  padding-left: 0;
+}
+
+.qct-item-card__meta-row {
+  display: grid;
+  grid-template-columns: 108px 1fr;
+  gap: 8px;
+  align-items: baseline;
+}
+
+.qct-item-card__meta-row dt {
+  margin: 0;
+  font-weight: 600;
+  color: #64748b;
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.02em;
+}
+
+.qct-item-card__meta-row dd {
+  margin: 0;
+  color: #1e293b;
+  font-weight: 500;
+}
+
+.qct-item-card__quotes {
+  border: none;
+  margin: 0;
+  min-width: 0;
+  padding: 10px 8px 14px 5px;
+  background: #ffffff;
+  box-sizing: border-box;
+}
+
+.qct-item-card--even .qct-item-card__quotes {
+  background: #fafafa;
+}
+
+.qct-item-card__quotes-label {
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: #64748b;
+  margin: 0 0 10px;
+  padding: 0;
+  float: none;
+}
+
+/* Kart: hafif çerçeve; üst çizgi legend’da kesilir (çizgi metnin üzerinden geçmez) */
+.qct-wrapper[data-view-mode="card"] .qct-item-card__quotes {
+  border: 1px solid #e2e8f0;
+  border-radius: 10px;
+  padding: 12px 10px 14px 5px;
+  margin-top: 12px;
+}
+
+.qct-wrapper[data-view-mode="card"] .qct-item-card__quotes-label {
+  font-size: 13px;
+  text-align: center;
+  color: #475569;
+  letter-spacing: 0.05em;
+  display: block;
+  width: max-content;
+  max-width: min(100%, calc(100% - 16px));
+  margin: 0 auto;
+  padding-inline: 10px;
+  background-color: inherit;
+}
+
+.qct-quote-row {
+  display: flex;
+  align-items: stretch;
+  gap: 10px;
+  padding: 10px 6px;
+  margin-bottom: 8px;
+  border-radius: 10px;
+  border: 1px solid #e2e8f0;
+  background: var(--qct-row-bg-even);
+}
+
+/* Kart teklif satırı: üstte firma + (mobilde) teslim, sağda seç; altta istatistikler */
+.qct-wrapper[data-view-mode="card"] .qct-quote-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-rows: auto auto;
+  gap: 6px 8px;
+  align-items: start;
+}
+
+.qct-wrapper[data-view-mode="card"] .qct-quote-row__title-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  grid-column: 1;
+  grid-row: 1;
+  min-width: 0;
+}
+
+/* Sol sütun: üstte firma satırı, altta istatistikler; sağ sütun: Seç — tüm blok yüksekliğinde ortalanır */
+.qct-wrapper[data-view-mode="card"] .qct-quote-row__main {
+  grid-column: 1;
+  grid-row: 2;
+  min-width: 0;
+}
+
+.qct-wrapper[data-view-mode="card"] .qct-quote-row__action {
+  grid-column: 2;
+  grid-row: 1 / -1;
+  align-self: stretch;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+/* Masaüstü kart: mobil teslim tarihi yok; DOM’da kalır, grid’e katılmaz */
+.qct-wrapper[data-view-mode="card"] .qct-quote-row__termin--mobile {
+  display: none;
+}
+
+.qct-wrapper[data-view-mode="card"] .qct-quote-row__termin-val {
+  font-variant-numeric: tabular-nums;
+}
+
+.qct-item-card--even .qct-quote-row {
+  background: var(--qct-row-bg-even);
+}
+
+.qct-item-card--odd .qct-quote-row {
+  background: var(--qct-row-bg-odd);
+}
+
+.qct-quote-row--last-offer {
+  position: relative;
+}
+
+.qct-quote-row:last-child {
+  margin-bottom: 0;
+}
+
+.qct-quote-row__main {
+  flex: 1;
+  min-width: 0;
+}
+
+.qct-quote-row__firm {
+  font-weight: 700;
+  font-size: 13px;
+  color: #0f172a;
+  margin-bottom: 8px;
+  line-height: 1.3;
+}
+
+.qct-wrapper[data-view-mode="card"] .qct-quote-row__firm {
+  margin-bottom: 0;
+}
+
+.qct-quote-row__stats {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px 10px;
+  justify-items: stretch;
+  align-items: start;
+}
+
+@media (min-width: 400px) {
+  .qct-quote-row__stats {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+/* Kart görünümü: istatistikler — küçük ekranda 2–3 sütun, genişte 5 yan yana */
+.qct-wrapper[data-view-mode="card"] .qct-quote-row__stats {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+/* Kart: dar ekranda da teklif istatistikleri 2 sütun (daha az kaydırma) */
+
+.qct-quote-stat {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 2px;
+  min-width: 0;
+  width: 100%;
+}
+
+.qct-quote-stat__label {
+  font-size: 10px;
+  font-weight: 600;
+  color: #94a3b8;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+}
+
+.qct-quote-stat__val {
+  font-size: 12px;
+  font-weight: 600;
+  color: #334155;
+  font-variant-numeric: tabular-nums;
+}
+
+.qct-quote-stat__val--total {
+  font-size: 13px;
+  font-weight: 700;
+  color: #0f172a;
+}
+
+/*
+ * Kart — Alınacak: tek grid hücresi içinde etiket+input üst üste.
+ * Dış .qct-quote-stat yalnızca __siparis-stack içerir; böylece grid alt öğelere bölünmez.
+ */
+.qct-quote-stat.qct-quote-stat--siparis {
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: stretch !important;
+  min-width: 0;
+  width: 100%;
+}
+
+.qct-quote-stat__siparis-stack {
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: stretch;
+  justify-content: flex-start;
+  gap: 4px;
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+}
+
+.qct-quote-stat__siparis-stack .qct-quote-stat__label {
+  display: block !important;
+  width: 100%;
+  text-align: left;
+  flex: 0 0 auto;
+}
+
+.qct-quote-stat__siparis-stack .qct-quote-stat__val {
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: stretch;
+  width: 100%;
+  min-width: 0;
+}
+
+.qct-quote-stat__siparis-stack .qct-siparis-input {
+  width: 100%;
+  max-width: 7.5rem;
+  min-width: 0;
+  margin-inline: 0;
+  align-self: flex-start;
+  box-sizing: border-box;
+}
+
+.qct-quote-row__action {
+  display: flex;
+  align-items: center;
+  flex-shrink: 0;
+}
+
+.qct-quote-row__action .select-btn {
+  min-width: 40px;
+  min-height: 40px;
+}
+
+.qct-quote-row.price-min {
+  border-color: rgba(254, 240, 138, 0.55);
+  box-shadow: inset 3px 0 0 0 var(--qct-price-min);
+  background: rgba(254, 240, 138, 0.1);
+}
+
+.qct-quote-row.price-max {
+  border-color: rgba(237, 189, 191, 0.55);
+  box-shadow: inset 3px 0 0 0 var(--qct-price-max);
+  background: rgba(237, 189, 191, 0.1);
+}
+
+.qct-item-card--even .qct-quote-row.price-min {
+  background: rgba(254, 240, 138, 0.1);
+}
+
+.qct-item-card--even .qct-quote-row.price-max {
+  background: rgba(237, 189, 191, 0.1);
+}
+
+/* Kart görünümü — en düşük / en yüksek satır arka planı (sarı / kırmızımsı) */
+.qct-wrapper[data-view-mode="card"] .qct-quote-row.price-min,
+.qct-wrapper[data-view-mode="card"] .qct-item-card--even .qct-quote-row.price-min {
+  background: rgba(254, 240, 138, 0.3);
+}
+
+.qct-wrapper[data-view-mode="card"] .qct-quote-row.price-max,
+.qct-wrapper[data-view-mode="card"] .qct-item-card--even .qct-quote-row.price-max {
+  background: rgba(237, 189, 191, 0.3);
+}
+
+/* Kart görünümü — geniş ekran: daha büyük tip ve ölçüler */
+@media (min-width: 1025px) {
+  .qct-wrapper[data-view-mode="card"] .qct-mobile-cards--row {
+    padding: 0 0 12px;
+  }
+
+  .qct-wrapper[data-view-mode="card"] .qct-item-card {
+    margin-bottom: 18px;
+    border-radius: 14px;
+  }
+
+  .qct-wrapper[data-view-mode="card"] .qct-item-card__head {
+    padding: 18px 12px 14px 15px;
+  }
+
+  .qct-wrapper[data-view-mode="card"] .qct-item-card__head-row .qct-item-card__title {
+    font-size: 19px;
+    margin: 0;
+    line-height: 1.3;
+  }
+
+  .qct-wrapper[data-view-mode="card"] .qct-item-card__meta-wrap {
+    display: block;
+    width: 100%;
+    padding-left: 7px;
+    box-sizing: border-box;
+  }
+
+  .qct-wrapper[data-view-mode="card"] .qct-item-card__meta--grid {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 0.85rem 1rem;
+    font-size: 15px;
+    padding-left: 0;
+  }
+
+  .qct-wrapper[data-view-mode="card"] .qct-item-card__meta-col--extra {
+    display: flex !important;
+    flex-direction: column;
+    gap: 0.85rem;
+  }
+
+  .qct-wrapper[data-view-mode="card"] .qct-item-card__meta-col {
+    gap: 0.85rem;
+  }
+
+  .qct-wrapper[data-view-mode="card"] .qct-item-card__meta--grid .qct-item-card__meta-row {
+    /* Etiket sütunu dar max-width ile kırılıyordu (ör. İSTENEN TESLİM); içeriğe göre genişler */
+    grid-template-columns: max-content minmax(0, 1fr);
+    gap: 10px 12px;
+  }
+
+  .qct-wrapper[data-view-mode="card"] .qct-item-card__meta--grid .qct-item-card__meta-row dt {
+    font-size: 13px;
+    white-space: nowrap;
+  }
+
+  .qct-wrapper[data-view-mode="card"] .qct-item-card__meta--grid .qct-item-card__meta-row dd {
+    font-size: 15px;
+  }
+
+  .qct-wrapper[data-view-mode="card"] .qct-item-card__quotes {
+    padding: 14px 12px 18px 7px;
+    border-radius: 12px;
+    margin-top: 16px;
+  }
+
+  .qct-wrapper[data-view-mode="card"] .qct-item-card__quotes-label {
+    font-size: 14px;
+  }
+
+  .qct-wrapper[data-view-mode="card"] .qct-quote-row__stats {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 10px 14px;
+  }
+
+  .qct-wrapper[data-view-mode="card"] .qct-quote-row {
+    gap: 12px;
+    padding: 12px 10px 12px 7px;
+    margin-bottom: 10px;
+    border-radius: 12px;
+  }
+
+  .qct-wrapper[data-view-mode="card"] .qct-quote-row__firm {
+    font-size: 15px;
+    margin-bottom: 0;
+  }
+
+  .qct-wrapper[data-view-mode="card"] .qct-quote-stat__label {
+    font-size: 11px;
+  }
+
+  .qct-wrapper[data-view-mode="card"] .qct-quote-stat__val {
+    font-size: 14px;
+  }
+
+  .qct-wrapper[data-view-mode="card"] .qct-quote-stat__val--total {
+    font-size: 15px;
+  }
+
+  .qct-wrapper[data-view-mode="card"] .qct-quote-row__action .select-btn {
+    min-width: 44px;
+    min-height: 44px;
+  }
+}
+
+/* Tablet / telefon */
+@media (max-width: 1024px) {
+  /* Kolon görünümü — malzeme sütunları sticky olmasın; tablo yatay kayar */
+  .qct-table[data-table-view="column"] .qct-thead-row-main .qct-th-sticky-group,
+  .qct-table[data-table-view="column"] tbody .qct-tr-total .qct-td-sticky-group {
+    position: static;
+    left: auto;
+    z-index: auto;
+  }
+
+  .qct-table[data-table-view="column"] thead .qct-sticky-col-0,
+  .qct-table[data-table-view="column"] thead .qct-sticky-col-1,
+  .qct-table[data-table-view="column"] thead .qct-sticky-col-2,
+  .qct-table[data-table-view="column"] thead .qct-sticky-col-3,
+  .qct-table[data-table-view="column"] thead .qct-sticky-col-4,
+  .qct-table[data-table-view="column"] thead .qct-sticky-col-5,
+  .qct-table[data-table-view="column"] thead .qct-sticky-col-6,
+  .qct-table[data-table-view="column"] tbody .qct-sticky-col-0,
+  .qct-table[data-table-view="column"] tbody .qct-sticky-col-1,
+  .qct-table[data-table-view="column"] tbody .qct-sticky-col-2,
+  .qct-table[data-table-view="column"] tbody .qct-sticky-col-3,
+  .qct-table[data-table-view="column"] tbody .qct-sticky-col-4,
+  .qct-table[data-table-view="column"] tbody .qct-sticky-col-5,
+  .qct-table[data-table-view="column"] tbody .qct-sticky-col-6 {
+    position: static;
+    left: auto;
+    will-change: auto;
+  }
+
+  .qct-table[data-table-view="column"] .qct-thead-row-main .qct-th-sticky-group::after,
+  .qct-table[data-table-view="column"] thead .qct-sticky-col-6::after,
+  .qct-table[data-table-view="column"] tbody .qct-tr-even .qct-sticky-col-6::after,
+  .qct-table[data-table-view="column"] tbody .qct-tr-odd .qct-sticky-col-6::after,
+  .qct-table[data-table-view="column"] tbody .qct-tr-total .qct-td-sticky-group::after {
+    display: none;
+  }
+
+  /* Satır tablosu — dar ekranda yatay kaydırma; genişte yine %100 + oransal daralma */
+  .qct-table[data-table-view="row"] {
+    table-layout: fixed;
+    width: 100%;
+    min-width: var(--qct-row-table-min-total);
+  }
+
+  .qct-table[data-table-view="row"] th,
+  .qct-table[data-table-view="row"] td {
+    overflow-wrap: break-word;
+    word-wrap: break-word;
+    word-break: normal;
+  }
+
+  .qct-table[data-table-view="row"] thead .qct-th-row-miktar,
+  .qct-table[data-table-view="row"] thead .qct-th-row-birim,
+  .qct-table[data-table-view="row"] thead .qct-th-row-select,
+  .qct-table[data-table-view="row"] tbody .qct-sticky-col-3,
+  .qct-table[data-table-view="row"] tbody .qct-sticky-col-4,
+  .qct-table[data-table-view="row"] tbody .qct-sticky-col-5,
+  .qct-table[data-table-view="row"] tbody .qct-col-termin,
+  .qct-table[data-table-view="row"] tbody .qct-col-select {
+    white-space: nowrap;
+    overflow-wrap: normal;
+    word-break: normal;
+  }
+
+  .qct-table[data-table-view="row"] .qct-td {
+    padding: 8px 6px;
+    font-size: 11px;
+    line-height: 1.35;
+  }
+
+  .qct-table[data-table-view="row"] .qct-thead-row-sub .qct-th {
+    font-size: 10px;
+    padding: 7px 5px;
+    line-height: 1.25;
+  }
+
+  .qct-table[data-table-view="row"] .qct-thead-row-main .qct-th {
+    font-size: 13px;
+  }
+
+  .qct-table[data-table-view="row"] thead .qct-thead-row-sub .qct-th:not(:first-child):not(:nth-child(2)),
+  .qct-table[data-table-view="row"] tbody .qct-td:not(.qct-sticky-col-0):not(.qct-sticky-col-1) {
+    width: auto;
+    max-width: none;
+  }
+
+  /* Alınacak: kolon görünümündeki ile aynı 118px (yukarıdaki width:auto sütunu fazla daraltıyordu) */
+  .qct-table[data-table-view="row"] thead .qct-thead-row-sub .qct-th.qct-col-siparis,
+  .qct-table[data-table-view="row"] tbody .qct-td.qct-col-siparis,
+  .qct-table[data-table-view="row"] tbody .qct-td-total-row.qct-col-siparis {
+    min-width: 118px;
+    width: 118px;
+    max-width: none;
+    vertical-align: middle;
+  }
+
+  /* Alınacak: satır görünümü mobilde gövde ile aynı tip ölçüsü, kompakt kutu */
+  .qct-table[data-table-view="row"] .qct-col-siparis .qct-siparis-input {
+    font-size: 11px;
+    padding: 4px 5px;
+    min-height: 0;
+    line-height: 1.25;
+    border-radius: 6px;
+  }
+
+  .qct-table[data-table-view="row"] tbody tr:not(.qct-tr-sep) td {
+    vertical-align: top;
+  }
+
+  /* Kart görünümü — telefon/tablet: kompakt tip, meta 2×2, teslim üst satırda (Seç ile hizalı) */
+  .qct-wrapper[data-view-mode="card"] .qct-item-card {
+    margin-bottom: 10px;
+  }
+
+  .qct-wrapper[data-view-mode="card"] .qct-item-card__head {
+    padding: 10px 8px 8px 11px;
+  }
+
+  .qct-wrapper[data-view-mode="card"] .qct-item-card__head-row {
+    margin-bottom: 6px;
+  }
+
+  .qct-wrapper[data-view-mode="card"] .qct-item-card__head-row .qct-item-card__title {
+    font-size: 14px;
+    line-height: 1.3;
+    margin: 0;
+  }
+
+  /* quotes ile aynı yatay iç boşluk: sağ sütun (teslim/KDV) ile Teklifler içeriği sağ kenarda hizalı */
+  .qct-wrapper[data-view-mode="card"] .qct-item-card__meta-wrap {
+    padding-left: 5px;
+    padding-right: 8px;
+    box-sizing: border-box;
+  }
+
+  .qct-wrapper[data-view-mode="card"] .qct-item-card__meta--grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: start;
+    gap: 0.45rem 0.75rem;
+    font-size: 11px;
+    padding-left: 0;
+    padding-right: 0;
+    box-sizing: border-box;
+  }
+
+  .qct-wrapper[data-view-mode="card"] .qct-item-card__meta--grid .qct-item-card__meta-row {
+    grid-template-columns: max-content minmax(0, 1fr);
+    gap: 4px 8px;
+  }
+
+  .qct-wrapper[data-view-mode="card"] .qct-item-card__meta--grid .qct-item-card__meta-row dt {
+    font-size: 10px;
+    white-space: nowrap;
+  }
+
+  .qct-wrapper[data-view-mode="card"] .qct-item-card__meta--grid .qct-item-card__meta-row dd {
+    font-size: 11px;
+  }
+
+  /* Sağ sütun (İstenen teslim / KDV) — önceki 2×2 düzenindeki sağ blok ile aynı */
+  .qct-wrapper[data-view-mode="card"]
+    .qct-item-card__meta--grid
+    > .qct-item-card__meta-col:nth-child(2)
+    .qct-item-card__meta-row
+    dd {
+    text-align: right;
+  }
+
+  .qct-wrapper[data-view-mode="card"] .qct-item-card__quotes {
+    padding: 6px 8px 10px 5px;
+  }
+
+  .qct-wrapper[data-view-mode="card"] .qct-item-card__quotes-label {
+    font-size: 11px;
+    padding-inline: 8px;
+  }
+
+  .qct-wrapper[data-view-mode="card"] .qct-quote-row {
+    padding: 6px 6px;
+    margin-bottom: 6px;
+    gap: 4px 6px;
+  }
+
+  /* Teslim tarihi Seç ile aynı grid sütununda (üst satır), sağa yaslı — title-row’da değil */
+  .qct-wrapper[data-view-mode="card"] .qct-quote-row__title-row .qct-quote-row__firm {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .qct-wrapper[data-view-mode="card"] .qct-quote-row__termin--mobile {
+    display: flex;
+    align-items: flex-start;
+    justify-content: flex-end;
+    grid-column: 2;
+    grid-row: 1;
+    align-self: start;
+    justify-self: end;
+    flex-shrink: 0;
+    line-height: 1.25;
+    text-align: right;
+    min-width: 0;
+  }
+
+  .qct-wrapper[data-view-mode="card"] .qct-quote-row__action {
+    grid-row: 2;
+    align-self: stretch;
+  }
+
+  .qct-wrapper[data-view-mode="card"] .qct-quote-row__termin-val {
+    font-size: 11px;
+    font-weight: 600;
+    color: #334155;
+    white-space: nowrap;
+    text-align: right;
+  }
+
+  .qct-wrapper[data-view-mode="card"] .qct-quote-stat--teslim-desktop {
+    display: none !important;
+  }
+
+  .qct-wrapper[data-view-mode="card"] .qct-quote-row__stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 4px 8px;
+  }
+
+  .qct-wrapper[data-view-mode="card"] .qct-quote-stat__label {
+    font-size: 9px;
+  }
+
+  .qct-wrapper[data-view-mode="card"] .qct-quote-stat__val {
+    font-size: 11px;
+  }
+
+  .qct-wrapper[data-view-mode="card"] .qct-quote-stat__val--total {
+    font-size: 12px;
+  }
+
+  .qct-wrapper[data-view-mode="card"] .qct-quote-stat--siparis .qct-quote-stat__label {
+    font-size: 9px;
+  }
+
+  .qct-wrapper[data-view-mode="card"] .qct-quote-stat__siparis-stack .qct-siparis-input {
+    max-width: 5.5rem;
+  }
+
+  .qct-wrapper[data-view-mode="card"] .qct-siparis-input {
+    font-size: 11px;
+    padding: 5px 6px;
+  }
+}
+
+/* Satır görünümü kart modunda gizli thead (erişilebilir başlık) */
+.qct-th-sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* Telefon: padding / font bir kademe daha küçük */
+@media (max-width: 768px) {
+  .qct-table[data-table-view="row"] .qct-sticky-col-0,
+  .qct-table[data-table-view="row"] .qct-sticky-col-1,
+  .qct-table[data-table-view="row"] .qct-col-firma {
+    font-size: 10px;
+    font-weight: 600;
+  }
+
+  .qct-table[data-table-view="row"] .qct-col-qty,
+  .qct-table[data-table-view="row"] .qct-col-termin,
+  .qct-table[data-table-view="row"] .qct-td-price,
+  .qct-table[data-table-view="row"] .qct-td-total {
+    font-size: 10px;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .qct-table[data-table-view="row"] .qct-col-unit-price,
+  .qct-table[data-table-view="row"] .qct-col-total {
+    text-align: right;
+    white-space: normal;
+    word-break: break-word;
+  }
+
+  .qct-table[data-table-view="row"] .qct-col-select {
+    text-align: center;
+    vertical-align: middle;
+  }
+
+  .qct-table[data-table-view="row"] .qct-col-select .select-btn {
+    width: 26px;
+    height: 26px;
+    font-size: 11px;
+  }
+
+  .qct-table[data-table-view="row"] tbody .qct-sticky-col-0,
+  .qct-table[data-table-view="row"] tbody .qct-sticky-col-1,
+  .qct-table[data-table-view="row"] tbody .qct-sticky-col-2,
+  .qct-table[data-table-view="row"] tbody .qct-sticky-col-3,
+  .qct-table[data-table-view="row"] tbody .qct-sticky-col-4,
+  .qct-table[data-table-view="row"] tbody .qct-sticky-col-5,
+  .qct-table[data-table-view="row"] tbody .qct-sticky-col-6,
+  .qct-table[data-table-view="row"] tbody .qct-col-firma,
+  .qct-table[data-table-view="row"] tbody .qct-td.qct-col-qty,
+  .qct-table[data-table-view="row"] tbody .qct-td.qct-col-unit-price,
+  .qct-table[data-table-view="row"] tbody .qct-td.qct-col-total,
+  .qct-table[data-table-view="row"] tbody .qct-td.qct-col-termin,
+  .qct-table[data-table-view="row"] tbody .qct-td.qct-col-select {
+    padding: 7px 5px;
+    font-size: 10px;
+  }
+
+  .qct-table[data-table-view="row"] tbody .qct-td.qct-col-siparis,
+  .qct-table[data-table-view="row"] tbody .qct-td-total-row.qct-col-siparis {
+    padding: 7px 5px;
+    vertical-align: middle;
+    font-size: 10px;
+  }
+
+  .qct-table[data-table-view="row"] .qct-col-siparis .qct-siparis-input {
+    font-size: 10px;
+    padding: 3px 4px;
+    min-height: 0;
+    line-height: 1.3;
+    border-radius: 5px;
+  }
+
+  .qct-table[data-table-view="row"] .qct-thead-row-sub .qct-th {
+    font-size: 9px;
+    padding: 6px 4px;
+    letter-spacing: 0;
+    line-height: 1.2;
+  }
+
+  .qct-table[data-table-view="row"] .qct-thead-row-main .qct-th {
+    font-size: 12px;
+    padding: 10px 8px;
+  }
+}
+
+/* Yazdırma: geçerli görünüm (kolon / satır / kart) korunur; sade, kurumsal çıktı */
+@media print {
+  @page {
+    margin: 12mm;
+    size: A4 portrait;
+  }
+
+  body {
+    background: #fff !important;
+    color: #111 !important;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+
+  body.qct-page {
+    background: #fff !important;
+  }
+
+  .qct-no-print {
+    display: none !important;
+  }
+
+  .qct-wrapper {
+    max-width: 100% !important;
+  }
+
+  .qct-card {
+    box-shadow: none !important;
+    border: 1px solid #bbb !important;
+    border-radius: 0 !important;
+  }
+
+  .qct-header {
+    border-bottom: 1px solid #ccc !important;
+    padding-bottom: 0.5rem !important;
+    margin-bottom: 0.5rem !important;
+  }
+
+  .qct-title {
+    font-size: 1.15rem !important;
+    font-weight: 600 !important;
+  }
+
+  .qct-currency-details {
+    border: none !important;
+  }
+
+  .qct-currency-details > summary {
+    list-style: none !important;
+  }
+
+  .qct-currency-details > summary::-webkit-details-marker {
+    display: none !important;
+  }
+
+  .qct-currency-details__body {
+    display: none !important;
+  }
+
+  .qct-currency-mobile {
+    display: none !important;
+  }
+
+  .qct-table-scroll,
+  .qct-table-container {
+    overflow: visible !important;
+  }
+
+  .qct-table {
+    font-size: 9pt !important;
+  }
+
+  .qct-item-card,
+  .qct-mobile-cards,
+  .qct-quote-row {
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+
+  .qct-footer {
+    border-top: 1px solid #ccc !important;
+    padding-top: 0.5rem !important;
+  }
+}

@@ -1,0 +1,105 @@
+<div class="qct-wrapper" data-qct-root="1">
+    <div class="qct-card">
+      <div class="qct-header">
+        <div class="qct-header-top">
+          <h1 class="qct-title">Teklif Mukayese Tablosu</h1>
+  
+          <div class="qct-header-actions">
+            <button
+              type="button"
+              class="qct-btn qct-btn-secondary active"
+              data-action="set-view-mode"
+              data-view-mode="column"
+            >
+              Kolon Görünümü
+            </button>
+  
+            <button
+              type="button"
+              class="qct-btn qct-btn-secondary"
+              data-action="set-view-mode"
+              data-view-mode="row"
+            >
+              Satır Görünümü
+            </button>
+  
+            <button
+              type="button"
+              class="qct-btn qct-btn-success"
+              data-action="export-excel"
+            >
+              Excel'e Aktar
+            </button>
+  
+            <button
+              type="button"
+              class="qct-btn qct-btn-primary qct-hidden"
+              data-action="start-order"
+            >
+              Sipariş Süreçlerini Başlat
+            </button>
+          </div>
+        </div>
+      </div>
+  
+      <div class="qct-table-container">
+        <table class="qct-table">
+          <thead id="tableHead"></thead>
+          <tbody id="tableBody"></tbody>
+        </table>
+      </div>
+  
+      <div class="qct-footer">
+        <div class="qct-footer-content">
+          <div class="qct-currency-section">
+            <span class="qct-footer-label">Para Birimi:</span>
+  
+            <div class="qct-currency-buttons">
+              <button
+                type="button"
+                class="qct-currency-btn active"
+                data-action="change-currency"
+                data-currency="TRY"
+              >
+                ₺ TRY
+              </button>
+  
+              <button
+                type="button"
+                class="qct-currency-btn"
+                data-action="change-currency"
+                data-currency="EUR"
+              >
+                € EUR
+              </button>
+  
+              <button
+                type="button"
+                class="qct-currency-btn"
+                data-action="change-currency"
+                data-currency="USD"
+              >
+                $ USD
+              </button>
+            </div>
+          </div>
+  
+          <div class="qct-selected-total-box">
+            <span class="qct-footer-label">SEÇİLENLER TOPLAMI</span>
+            <span id="selectedTotal" class="qct-selected-total">-</span>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div id="qctContextMenu" class="qct-context-menu qct-hidden">
+    <button type="button" class="qct-context-menu-item" data-action="open-teklif-form">
+      Teklif formunu görüntüle
+    </button>
+    <button type="button" class="qct-context-menu-item" data-action="open-teklif-isteme-form">
+      Teklif isteme formunu görüntüle
+    </button>
+    <button type="button" class="qct-context-menu-item" data-action="open-talep-form">
+      Talep(ler)i görüntüle
+    </button>
+    </div>
+  </div>
