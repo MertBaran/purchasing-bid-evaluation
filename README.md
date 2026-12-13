@@ -2,7 +2,15 @@
 
 Teklif değerlendirme ekranı: mukayese tablosu, kısmi veya genel satın alma seçimi ve onaylı tekliflerin Excel, PDF ve Word çıktısı.
 
-![Teklif değerlendirme ekranı](docs/teklif-degerlendirme.png)
+Kolon görünümünde malzeme alanları ve tedarikçi kolonlarının tamamı görünür.
+
+![Kolon görünümü](docs/teklif-degerlendirme.png)
+
+Kart görünümü.
+
+![Kart görünümü](docs/teklif-degerlendirme-kart.png)
+
+Örnek Excel çıktısı ekrandaki veriyle üretildi: [teklif-mukayese.xlsx](docs/teklif-mukayese.xlsx)
 
 Değerlendirme çıktıları görevlendirilen personel bilgileri, piyasa fiyat araştırma formu ve onay belgesidir. Repoda kurum logosu yoktur. PDF logosu, istek gövdesinde `logoImageUrl` verilirse oradan okunur.
 
