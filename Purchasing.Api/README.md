@@ -27,6 +27,7 @@ API `http://localhost:5000` adresinde çalışacaktır.
 Excel dosyası oluşturur ve indirir.
 
 **Request Body:**
+
 ```json
 {
   "currency": "TRY",
@@ -55,6 +56,7 @@ Excel dosyası oluşturur ve indirir.
 ```
 
 **Response:**
+
 - Content-Type: `application/vnd.openxmlformats-officedocument.spreadsheetml.sheet`
 - Dosya adı: `YYYYMMDD_mukayese.xlsx`
 
@@ -68,3 +70,31 @@ Tarayıcı `fetch` ile farklı porta istek atarken önce **OPTIONS** (preflight)
 
 Üretimde sabit origin listesi ve kimlik doğrulama kullanın.
 
+## CSP referans (Synergy workflow)
+
+Sunucu tarafında Mukayese Excel/PDF/Word üretimi için hazır akış kodu:
+
+| Dosya | Açıklama |
+|-------|----------|
+| `CspReference/MukayeseExportDataSources.snippet.cs` | **DTO + Request** — `DataSourceApi.GetData` için manuel sınıflar (`BC_SatinAlma_Teklif.DTO`) |
+| `CspReference/TeklifDegerlendirmeFlow.snippet.cs` | **Ana kaynak** — `TeklifDegerlendirmeFlow` partial class, export Execute + `BuildExportRequestFromForm` |
+| `CspReference/MukayeseExportBytes.snippet.cs` | Kısa yönlendirme |
+
+Synergy'de `BC_SatinAlma_Teklif/Flows/TeklifDegerlendirmeFlow/TeklifDegerlendirmeFlow.cs` içine snippet kopyalanır. Builder sınıfları `Purchasing.Api/Services/` ve `Models/ExportModels.cs` ile aynı mantıktadır.
+
+**DataSource çağrıları** (uydurma `serviceApi.Post` yok):
+
+```csharp
+DataSourceApi.GetData<MukayeseFirmaDTO, GetMukayeseFirmalarByTeklifGrupNoRequest>(
+    "GetMukayeseFirmalarByTeklifGrupNo",
+    new GetMukayeseFirmalarByTeklifGrupNoRequest { prmTeklifGrupNo = teklifGrupNo },
+    _workflowData.Context);
+```
+
+DTO/Request tipleri `BC_SatinAlma_Teklif/DTO/MukayeseExportDataSources.cs` içinde tanımlanır (`MukayeseExportDataSources.snippet.cs` kopyala). SQL alias adları farklıysa property isimlerini eşleştirin.
+
+**Derleme notları (flow):**
+
+- `DMHelper.UploadDocumentWithByteArray(serviceApi, path, bytes, contentType)` — MIME türü zorunlu
+- `Newtonsoft.Json` varken deserialize: `System.Text.Json.JsonSerializer`
+- `dynamic` API satırlarında `out var` kullanmayın; `out double`, `out int` vb. açık tip verin

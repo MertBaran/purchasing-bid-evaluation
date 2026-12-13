@@ -48,6 +48,89 @@ public class ExportRequest
     /// <summary>İstemci/geriye uyumluluk alanı; export doğrulamasında kullanılmaz.</summary>
     [JsonPropertyName("capAlinacakSumAtTalep")]
     public bool? CapAlinacakSumAtTalep { get; set; }
+
+    /// <summary>Form lookup `luKikMaddesi` — kalem bazlı değil.</summary>
+    [JsonPropertyName("kikMaddesi")]
+    public string? KikMaddesi { get; set; }
+
+    /// <summary>Form `docNo` — Değerlendirme Belge No.</summary>
+    [JsonPropertyName("degerlendirmeBelgeNo")]
+    public string? DegerlendirmeBelgeNo { get; set; }
+
+    /// <summary>PDF sol üst logo (data URL veya ham base64).</summary>
+    [JsonPropertyName("logoBase64")]
+    public string? LogoBase64 { get; set; }
+
+    /// <summary>Logo kaynağı URL — sunucuda <see cref="LogoBase64"/> üretilir.</summary>
+    [JsonPropertyName("logoImageUrl")]
+    public string? LogoImageUrl { get; set; }
+
+    /// <summary>
+    /// true: seçili her firma için tam form kopyası (tek PDF, ardışık).
+    /// false/null: mevcut davranış — tek formda birleşik ekonomik tablo.
+    /// </summary>
+    [JsonPropertyName("economicOfferPerSupplierCopy")]
+    public bool? EconomicOfferPerSupplierCopy { get; set; }
+
+    /// <summary>ONAY BELGESİ — idarenin adı.</summary>
+    [JsonPropertyName("usrFirmaAdi")]
+    public string? UsrFirmaAdi { get; set; }
+
+    /// <summary>ONAY BELGESİ — genel müdür adı.</summary>
+    [JsonPropertyName("genelMudurAdi")]
+    public string? GenelMudurAdi { get; set; }
+
+    /// <summary>ONAY BELGESİ — alım görevlisi ad soyad.</summary>
+    [JsonPropertyName("alimGorevlisiAdSoyad")]
+    public string? AlimGorevlisiAdSoyad { get; set; }
+
+    /// <summary>ONAY BELGESİ — alım görevlisi unvan.</summary>
+    [JsonPropertyName("alimGorevlisiUnvan")]
+    public string? AlimGorevlisiUnvan { get; set; }
+
+    /// <summary>ONAY BELGESİ — form <c>tboxIsinAdi</c>.</summary>
+    [JsonPropertyName("isinAdi")]
+    public string? IsinAdi { get; set; }
+
+    /// <summary>ONAY BELGESİ — form <c>nboxYaklasikMaliyet</c>.</summary>
+    [JsonPropertyName("yaklasikMaliyet")]
+    public double? YaklasikMaliyet { get; set; }
+
+    /// <summary>ONAY BELGESİ — form <c>nboxKullanilabilirOdenekTutari</c>.</summary>
+    [JsonPropertyName("kullanilabilirOdenekTutari")]
+    public double? KullanilabilirOdenekTutari { get; set; }
+
+    /// <summary>ONAY BELGESİ — form <c>tboxButceTertibi</c>.</summary>
+    [JsonPropertyName("butceTertibi")]
+    public string? ButceTertibi { get; set; }
+
+    /// <summary>ONAY BELGESİ — form <c>rdlAvansVerilecekmi</c> (<c>YES</c>/<c>NO</c>).</summary>
+    [JsonPropertyName("avansVerilecekMi")]
+    public string? AvansVerilecekMi { get; set; }
+
+    /// <summary>ONAY BELGESİ — form <c>tboxIhaleAlimTuru</c>.</summary>
+    [JsonPropertyName("ihaleVeyaAlimTuru")]
+    public string? IhaleVeyaAlimTuru { get; set; }
+
+    /// <summary>ONAY BELGESİ — form <c>rdlFiyatFarkiOdenecekMi</c> (<c>YES</c>/<c>NO</c>).</summary>
+    [JsonPropertyName("fiyatFarkiOdenecekMi")]
+    public string? FiyatFarkiOdenecekMi { get; set; }
+
+    /// <summary>ONAY BELGESİ — form <c>tboxDayanak</c>.</summary>
+    [JsonPropertyName("fiyatFarkiDayanak")]
+    public string? FiyatFarkiDayanak { get; set; }
+
+    /// <summary>GÖREVLENDİRME BELGESİ — form <c>tboxAsilGorevli</c>.</summary>
+    [JsonPropertyName("asilGorevli")]
+    public string? AsilGorevli { get; set; }
+
+    /// <summary>GÖREVLENDİRME BELGESİ — form <c>tboxYedekGorevli</c>.</summary>
+    [JsonPropertyName("yedekGorevli")]
+    public string? YedekGorevli { get; set; }
+
+    /// <summary>ONAY BELGESİ — DİĞER AÇIKLAMALAR; form <c>txtMukayeseAciklama</c>.</summary>
+    [JsonPropertyName("mukayeseAciklama")]
+    public string? MukayeseAciklama { get; set; }
 }
 
 public class ExportItem
@@ -116,6 +199,14 @@ public class ExportItem
     /// <summary>Örn. 22/a, 22/b — raw text.</summary>
     [JsonPropertyName("kikArticle")]
     public string? KikArticle { get; set; }
+
+    /// <summary>Malzeme teknik tanım — ONAY BELGESİ iş adı.</summary>
+    [JsonPropertyName("technicalDesc")]
+    public string? TechnicalDesc { get; set; }
+
+    /// <summary>Tahmini fiyat — ONAY BELGESİ yaklaşık maliyet.</summary>
+    [JsonPropertyName("estimatedPrice")]
+    public double? EstimatedPrice { get; set; }
 }
 
 public class SupplierAllocation

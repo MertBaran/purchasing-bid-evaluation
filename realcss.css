@@ -109,17 +109,16 @@ body.qct-page.qct-row-view > #qctAppHost .qct-page-body > .qct-wrapper {
 }
 
 .qct-wrapper {
+  --qct-firm-hover-table-wash: rgba(224, 242, 254, 0.55);
+  --qct-firm-hover-table-wash-strong: rgba(186, 230, 253, 0.45);
+  --qct-row-bg-even: #ffffff;
+  --qct-row-bg-odd: #f8fafc;
   /* Footer: Seçilenler toplamı tutarı */
   --qct-emphasis-total-size: 22px;
   /* GENEL TOPLAM satırı: Toplam fiyat + Seç sütunu (firma seçilenleri) — aynı punto */
   --qct-grand-row-figure-size: 14px;
   --qct-price-min: #fef08a;
   --qct-price-max: #edbdbf;
-  /* Firma hover: tabloda açık mavi yıkama (#fff üstüne “parlak” hissi; gri karartma yok) */
-  --qct-firm-hover-table-wash: rgba(224, 242, 254, 0.55);
-  --qct-firm-hover-table-wash-strong: rgba(186, 230, 253, 0.45);
-  --qct-row-bg-even: #ffffff;
-  --qct-row-bg-odd: #f8fafc;
   width: 100%;
   max-width: 100%;
   min-width: 0;
@@ -441,6 +440,19 @@ body.qct-page.qct-row-view > #qctAppHost .qct-page-body > .qct-wrapper {
   box-shadow: 0 0 0 2px rgba(37, 99, 235, 0.2);
 }
 
+.qct-teklif-grup-bar__input--belge {
+  flex: 1 1 160px;
+  min-width: 140px;
+  max-width: 16rem;
+}
+
+.qct-teklif-grup-bar__input--kik {
+  flex: 0 1 auto;
+  min-width: 4.5rem;
+  max-width: 6.5rem;
+  text-align: center;
+}
+
 .qct-teklif-grup-bar__save {
   flex-shrink: 0;
 }
@@ -583,22 +595,21 @@ body.qct-page.qct-row-view > #qctAppHost .qct-page-body > .qct-wrapper {
   background: var(--qct-price-max);
 }
 
-.qct-wrapper[data-view-mode="row"] .qct-legend-above-toolbar,
-.qct-wrapper[data-view-mode="card"] .qct-legend-above-toolbar {
+.qct-wrapper[data-view-mode="row"] .qct-filter-bar,
+.qct-wrapper[data-view-mode="card"] .qct-filter-bar {
   position: sticky;
   top: 0;
-  z-index: 5;
+  z-index: 6;
 }
 
-/* Üst şerit: lejant her zaman sağda; kart modunda “tümünü daralt” solda (margin-right:auto) */
-.qct-legend-above-toolbar {
+/* Üst şerit: arama solda; lejant sağda aynı hizada */
+.qct-filter-bar {
   display: flex;
   align-items: center;
   justify-content: flex-start;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   gap: 10px 18px;
   padding: 8px 12px 10px;
-  margin: 0;
   width: 100%;
   box-sizing: border-box;
   font-size: 12px;
@@ -609,10 +620,36 @@ body.qct-page.qct-row-view > #qctAppHost .qct-page-body > .qct-wrapper {
   flex-shrink: 0;
 }
 
-.qct-legend-above-toolbar .qct-price-legend--above-table {
+.qct-filter-bar--active {
+  background: #eef2ff;
+  border-bottom-color: #c7d2fe;
+}
+
+.qct-filter-search {
+  flex: 0 0 30%;
+  width: 30%;
+  max-width: 420px;
+  min-width: 200px;
+  min-height: 0;
+  padding: 8px 12px;
+  font-size: 14px;
+  font-family: inherit;
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+  background: #ffffff;
+  color: #0f172a;
+  box-sizing: border-box;
+}
+
+.qct-filter-search:focus {
+  outline: none;
+  border-color: #6366f1;
+  box-shadow: 0 0 0 2px rgba(99, 102, 241, 0.2);
+}
+
+.qct-filter-bar .qct-price-legend--above-table {
   padding: 0;
-  margin: 0;
-  margin-left: auto;
+  margin: 0 0 0 auto;
   border: none;
   background: transparent;
   font-size: inherit;
@@ -620,7 +657,88 @@ body.qct-page.qct-row-view > #qctAppHost .qct-page-body > .qct-wrapper {
   display: flex;
   justify-content: flex-end;
   width: auto;
-  max-width: 100%;
+  max-width: none;
+}
+
+.qct-filter-chips {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.qct-filter-chips-label {
+  font-size: 11px;
+  font-weight: 600;
+  color: #64748b;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  margin-right: 2px;
+}
+
+.qct-filter-chip {
+  padding: 6px 10px;
+  font-size: 12px;
+  line-height: 1.2;
+}
+
+.qct-filter-chip.active {
+  background: #334155;
+  color: #ffffff;
+  border-color: #334155;
+}
+
+.qct-filter-count {
+  margin-left: auto;
+  font-size: 12px;
+  font-weight: 600;
+  color: #64748b;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.qct-filter-count--active {
+  color: #4338ca;
+}
+
+.qct-filter-clear {
+  flex-shrink: 0;
+  font-size: 12px;
+  padding: 6px 10px;
+}
+
+.qct-td-filter-empty,
+.qct-filter-empty {
+  padding: 32px 16px;
+  text-align: center;
+  color: #64748b;
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.qct-tr-filter-empty .qct-td-filter-empty {
+  background: #f8fafc;
+}
+
+.qct-filter-empty {
+  margin: 12px;
+  padding: 24px 16px;
+  background: #f8fafc;
+  border: 1px dashed #cbd5e1;
+  border-radius: 10px;
+}
+
+@media (max-width: 768px) {
+  .qct-filter-bar {
+    padding: 8px 10px;
+    flex-wrap: wrap;
+  }
+
+  .qct-filter-search {
+    flex: 1 1 100%;
+    width: 100%;
+    max-width: none;
+  }
 }
 
 .qct-card-collapse-all-toggle {
@@ -637,19 +755,18 @@ body.qct-page.qct-row-view > #qctAppHost .qct-page-body > .qct-wrapper {
 }
 
 @media (min-width: 1025px) {
-  .qct-legend-above-toolbar {
+  .qct-filter-bar {
     padding-left: 16px;
     padding-right: 16px;
   }
 
   .qct-wrapper[data-view-mode="card"] .qct-card-collapse-all-toggle--above {
     display: inline-flex;
-    margin-right: auto;
   }
 }
 
 @media (max-width: 1024px) {
-  .qct-legend-above-toolbar {
+  .qct-filter-bar .qct-price-legend--above-table {
     display: none !important;
   }
 
@@ -687,9 +804,6 @@ body.qct-page.qct-row-view {
   min-height: 100vh;
   height: 100vh;
   max-height: 100vh;
-  min-height: 100dvh;
-  height: 100dvh;
-  max-height: 100dvh;
   display: flex;
   flex-direction: column;
   overflow: hidden;
@@ -713,7 +827,6 @@ body.qct-page.qct-row-view > .qct-wrapper {
   min-height: 0;
   box-sizing: border-box;
   max-height: min(100dvh, 100vh);
-  max-height: min(100dvh, 100svh);
   overflow: hidden;
 }
 
@@ -748,13 +861,19 @@ body.qct-page.qct-row-view > .qct-wrapper {
 
 /*
  * Form gömme (body.qct-page yok): MukayeseTablosu köke .qct-embed ekler.
- * Üst konteyner yüksekliğine kadar dolar; tavan viewport ile sınırlı.
+ * Yükseklik içeriğe göre büyür (az kalemde boşluk kalmaz).
+ * Varsayılan tavan: görünüm yüksekliğinin çoğu (büyük ekranda ~640px tavanından daha yüksek);
+ * `--qct-embed-height` ile sabit px veya daha düşük tavan verilebilir.
+ * Üst konteyner min-height:100% ile zorlamıyoruz (.qct-wrapper min-height sıfırlanır).
+ * İstersen: --qct-embed-height: 480px;
  */
 .qct-wrapper.qct-embed {
-  min-height: 0;
-  height: 100%;
-  max-height: min(var(--qct-embed-height, 100%), 100dvh);
-  box-sizing: border-box;
+  min-height: unset;
+  height: auto;
+  max-height: min(
+    var(--qct-embed-height, min(92dvh, 1120px)),
+    100dvh
+  );
 }
 
 .qct-wrapper.qct-embed[data-view-mode="row"],
@@ -778,7 +897,7 @@ body.qct-page.qct-row-view > .qct-wrapper {
 }
 
 .qct-wrapper.qct-embed[data-view-mode="column"] .qct-card {
-  flex: 1 1 auto;
+  flex: 0 1 auto;
   min-height: 0;
   display: flex;
   flex-direction: column;
@@ -787,8 +906,7 @@ body.qct-page.qct-row-view > .qct-wrapper {
 
 .qct-wrapper.qct-embed[data-view-mode="row"] .qct-card,
 .qct-wrapper.qct-embed[data-view-mode="card"] .qct-card {
-  flex: 1 1 auto;
-  min-height: 0;
+  flex: 0 1 auto;
 }
 
 .qct-wrapper.qct-embed[data-view-mode="column"] .qct-header,
@@ -799,25 +917,15 @@ body.qct-page.qct-row-view > .qct-wrapper {
 .qct-wrapper.qct-embed[data-view-mode="column"] .qct-table-container {
   flex: 1 1 auto;
   min-height: 0;
-  min-width: 0;
-  max-width: 100%;
   overflow-x: hidden;
   overflow-y: auto;
   -webkit-overflow-scrolling: touch;
   overscroll-behavior: auto;
 }
 
-.qct-wrapper[data-view-mode="column"] .qct-table-container,
-.qct-wrapper[data-view-mode="column"] .qct-table-scroll {
-  min-width: 0;
-  max-width: 100%;
-  box-sizing: border-box;
-}
-
 /* Form içi: üst div’e height (örn. 480px) ver + bu sınıf — zincir %100 ile çalışır */
 .qct-wrapper.qct-fill-parent[data-view-mode="row"],
-.qct-wrapper.qct-fill-parent[data-view-mode="card"],
-.qct-wrapper.qct-fill-parent[data-view-mode="column"] {
+.qct-wrapper.qct-fill-parent[data-view-mode="card"] {
   height: 100%;
   min-height: 0;
 }
@@ -839,27 +947,34 @@ body.qct-page.qct-row-view > .qct-wrapper {
   table-layout: fixed;
   --qct-kdv-divider-white: #ffffff;
   --qct-kdv-slate-outer: #64748b;
-  --qct-row-col-min-0: 40px;
-  --qct-row-col-min-1: 128px;
-  --qct-row-col-min-2: 88px;
-  --qct-row-col-min-3: 72px;
-  --qct-row-col-min-4: 64px;
-  --qct-row-col-min-5: 118px;
-  --qct-row-col-min-6: 88px;
-  --qct-row-col-min-firma: 128px;
-  --qct-row-col-min-qty: 100px;
-  --qct-row-col-min-siparis: 118px;
-  --qct-row-col-min-unit: 130px;
-  --qct-row-col-min-total-col: 140px;
-  --qct-row-col-min-termin-q: 118px;
-  --qct-row-col-min-select: 96px;
+  --qct-row-col-min-0: 38px;
+  --qct-row-col-min-1: 120px;
+  --qct-row-col-min-2: 84px;
+  --qct-row-col-min-3: 92px;
+  --qct-row-col-min-4: 108px;
+  --qct-row-col-min-5: 124px;
+  --qct-row-col-min-6: 92px;
+  --qct-row-col-min-7: 88px;
+  --qct-row-col-min-8: 68px;
+  --qct-row-col-min-9: 60px;
+  --qct-row-col-min-10: 112px;
+  --qct-row-col-min-11: 84px;
+  --qct-row-col-min-firma: 176px;
+  --qct-row-col-min-qty: 94px;
+  --qct-row-col-min-siparis: 112px;
+  --qct-row-col-min-unit: 122px;
+  --qct-row-col-min-total-col: 132px;
+  --qct-row-col-min-termin-q: 112px;
+  --qct-row-col-min-select: 90px;
   --qct-row-table-min-total: calc(
     var(--qct-row-col-min-0) + var(--qct-row-col-min-1) + var(--qct-row-col-min-2) +
       var(--qct-row-col-min-3) + var(--qct-row-col-min-4) + var(--qct-row-col-min-5) +
-      var(--qct-row-col-min-6) + var(--qct-row-col-min-firma) +
-      var(--qct-row-col-min-qty) + var(--qct-row-col-min-siparis) +
-      var(--qct-row-col-min-unit) + var(--qct-row-col-min-total-col) +
-      var(--qct-row-col-min-termin-q) + var(--qct-row-col-min-select)
+      var(--qct-row-col-min-6) + var(--qct-row-col-min-7) + var(--qct-row-col-min-8) +
+      var(--qct-row-col-min-9) + var(--qct-row-col-min-10) + var(--qct-row-col-min-11) +
+      var(--qct-row-col-min-firma) + var(--qct-row-col-min-qty) +
+      var(--qct-row-col-min-siparis) + var(--qct-row-col-min-unit) +
+      var(--qct-row-col-min-total-col) + var(--qct-row-col-min-termin-q) +
+      var(--qct-row-col-min-select)
   );
   min-width: var(--qct-row-table-min-total);
 }
@@ -901,8 +1016,37 @@ body.qct-page.qct-row-view > .qct-wrapper {
 }
 
 .qct-table[data-table-view="row"] .qct-thead-row-sub th:nth-child(8),
+.qct-table[data-table-view="row"] tbody .qct-sticky-col-7 {
+  min-width: var(--qct-row-col-min-7);
+}
+
+.qct-table[data-table-view="row"] .qct-thead-row-sub th:nth-child(9),
+.qct-table[data-table-view="row"] tbody .qct-sticky-col-8 {
+  min-width: var(--qct-row-col-min-8);
+}
+
+.qct-table[data-table-view="row"] .qct-thead-row-sub th:nth-child(10),
+.qct-table[data-table-view="row"] tbody .qct-sticky-col-9 {
+  min-width: var(--qct-row-col-min-9);
+}
+
+.qct-table[data-table-view="row"] .qct-thead-row-sub th:nth-child(11),
+.qct-table[data-table-view="row"] tbody .qct-sticky-col-10 {
+  min-width: var(--qct-row-col-min-10);
+}
+
+.qct-table[data-table-view="row"] .qct-thead-row-sub th:nth-child(12),
+.qct-table[data-table-view="row"] tbody .qct-sticky-col-11 {
+  min-width: var(--qct-row-col-min-11);
+}
+
+.qct-table[data-table-view="row"] .qct-thead-row-sub th:nth-child(13),
 .qct-table[data-table-view="row"] tbody .qct-col-firma {
   min-width: var(--qct-row-col-min-firma);
+}
+
+.qct-table[data-table-view="row"] .qct-material-col-hidden {
+  display: none;
 }
 
 /*
@@ -939,9 +1083,6 @@ body.qct-page.qct-row-view > .qct-wrapper {
 .qct-table[data-table-view="row"] thead .qct-th-row-miktar,
 .qct-table[data-table-view="row"] thead .qct-th-row-birim,
 .qct-table[data-table-view="row"] thead .qct-th-row-select,
-.qct-table[data-table-view="row"] tbody .qct-sticky-col-3,
-.qct-table[data-table-view="row"] tbody .qct-sticky-col-4,
-.qct-table[data-table-view="row"] tbody .qct-sticky-col-5,
 .qct-table[data-table-view="row"] tbody .qct-col-termin,
 .qct-table[data-table-view="row"] tbody .qct-col-select,
 .qct-table[data-table-view="row"] tbody .qct-td-total-row.qct-col-termin,
@@ -957,6 +1098,56 @@ body.qct-page.qct-row-view > .qct-wrapper {
   text-align: center;
   line-height: 1.25;
   hyphens: none;
+  overflow: visible;
+  white-space: normal;
+  overflow-wrap: break-word;
+  word-break: normal;
+  text-overflow: clip;
+  padding-left: 8px;
+  padding-right: 8px;
+}
+
+/* Tarih/saat hücreleri — varsayılan: saat alt satır; geniş hücrede yan yana; yıl/rakam grubu kırılmaz */
+.qct-table tbody td[data-material-col="requestTermin"],
+.qct-table tbody .qct-col-termin:not(.qct-td-total-row) {
+  container-type: inline-size;
+  text-align: center;
+  vertical-align: middle;
+  font-size: 11px;
+  line-height: 1.2;
+  font-variant-numeric: tabular-nums;
+  padding-left: 4px;
+  padding-right: 4px;
+}
+
+.qct-datetime-val {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.12em;
+  max-width: 100%;
+  line-height: 1.2;
+  font-variant-numeric: tabular-nums;
+}
+
+.qct-datetime-val__date,
+.qct-datetime-val__time {
+  display: block;
+  white-space: nowrap;
+}
+
+@container (min-width: 108px) {
+  .qct-datetime-val {
+    flex-direction: row;
+    flex-wrap: nowrap;
+    gap: 0.35em;
+  }
+}
+
+.qct-table[data-table-view="row"] tbody .qct-col-termin,
+.qct-table[data-table-view="row"] tbody .qct-sticky-col-10[data-material-col="requestTermin"] {
+  overflow: visible;
 }
 
 /* Masaüstü: kelime kırılması (satır modu tarih/sayı sütunları yukarıda nowrap ile istisna) */
@@ -971,9 +1162,7 @@ body.qct-page.qct-row-view > .qct-wrapper {
   .qct-table[data-table-view="row"] thead .qct-th-row-miktar,
   .qct-table[data-table-view="row"] thead .qct-th-row-birim,
   .qct-table[data-table-view="row"] thead .qct-th-row-select,
-  .qct-table[data-table-view="row"] tbody .qct-sticky-col-3,
-  .qct-table[data-table-view="row"] tbody .qct-sticky-col-4,
-  .qct-table[data-table-view="row"] tbody .qct-sticky-col-5,
+  .qct-table[data-table-view="row"] tbody .qct-sticky-col-10[data-material-col="requestTermin"],
   .qct-table[data-table-view="row"] tbody .qct-col-termin,
   .qct-table[data-table-view="row"] tbody .qct-col-select {
     overflow-wrap: normal;
@@ -1054,8 +1243,8 @@ body.qct-page.qct-row-view > .qct-wrapper {
 }
 
 .qct-col-termin {
-  min-width: 140px;
-  width: 140px;
+  min-width: 156px;
+  width: 156px;
 }
 
 .qct-col-select {
@@ -1065,19 +1254,48 @@ body.qct-page.qct-row-view > .qct-wrapper {
 
 /* Kolon görünümü: Malzeme Detayı — realcss genişlikleri (920px blok) */
 .qct-table[data-table-view="column"] {
-  width: 100%;
-  min-width: 1680px;
+  /*
+   * table-layout:fixed + JS colgroup: sticky sütun genişlikleri piksel sabit kalır.
+   * width:100% otomatik tabloda max-width yok sayılır; Malzeme Detayı span kayar.
+   */
+  table-layout: fixed;
+  width: var(--qct-column-table-min-w, 2180px);
+  min-width: var(--qct-column-table-min-w, 2180px);
+  max-width: none;
+  --qct-col-qty-w: 100px;
+  --qct-col-siparis-w: 118px;
+  --qct-col-unit-price-w: 130px;
+  --qct-col-total-w: 140px;
+  --qct-col-termin-w: 156px;
   --qct-sticky-w0: 44px;
   --qct-sticky-w1: 350px;
   --qct-sticky-w2: 150px;
-  --qct-sticky-w3: 100px;
-  --qct-sticky-w4: 80px;
+  --qct-sticky-w3: 96px;
+  --qct-sticky-w4: 120px;
   --qct-sticky-w5: 140px;
-  --qct-sticky-w6: 100px;
+  --qct-sticky-w6: 112px;
+  --qct-sticky-w7: 104px;
+  --qct-sticky-w8: 100px;
+  --qct-sticky-w9: 80px;
+  --qct-sticky-w10: 156px;
+  --qct-sticky-w11: 100px;
+  --qct-sticky-left-0: 0px;
+  --qct-sticky-left-1: 44px;
+  --qct-sticky-left-2: 394px;
+  --qct-sticky-left-3: 544px;
+  --qct-sticky-left-4: 634px;
+  --qct-sticky-left-5: 724px;
+  --qct-sticky-left-6: 814px;
+  --qct-sticky-left-7: 914px;
+  --qct-sticky-left-8: 1014px;
+  --qct-sticky-left-9: 1114px;
+  --qct-sticky-left-10: 1194px;
+  --qct-sticky-left-11: 1334px;
   --qct-sticky-material-span: calc(
     var(--qct-sticky-w0) + var(--qct-sticky-w1) + var(--qct-sticky-w2) +
       var(--qct-sticky-w3) + var(--qct-sticky-w4) + var(--qct-sticky-w5) +
-      var(--qct-sticky-w6)
+      var(--qct-sticky-w6) + var(--qct-sticky-w7) + var(--qct-sticky-w8) +
+      var(--qct-sticky-w9) + var(--qct-sticky-w10) + var(--qct-sticky-w11)
   );
   --qct-sticky-bleed: 0px;
   --qct-sticky-border-w: 2px;
@@ -1088,6 +1306,31 @@ body.qct-page.qct-row-view > .qct-wrapper {
   --qct-col-select-w: 136px;
   border-collapse: separate;
   border-spacing: 0;
+}
+
+.qct-table[data-table-view="column"] .qct-col-qty {
+  width: var(--qct-col-qty-w);
+  min-width: var(--qct-col-qty-w);
+}
+
+.qct-table[data-table-view="column"] .qct-col-siparis {
+  width: var(--qct-col-siparis-w);
+  min-width: var(--qct-col-siparis-w);
+}
+
+.qct-table[data-table-view="column"] .qct-col-unit-price {
+  width: var(--qct-col-unit-price-w);
+  min-width: var(--qct-col-unit-price-w);
+}
+
+.qct-table[data-table-view="column"] .qct-col-total {
+  width: var(--qct-col-total-w);
+  min-width: var(--qct-col-total-w);
+}
+
+.qct-table[data-table-view="column"] .qct-col-termin {
+  width: var(--qct-col-termin-w);
+  min-width: var(--qct-col-termin-w);
 }
 
 .qct-table[data-table-view="column"] .qct-thead-row-main .qct-th-sticky-group {
@@ -1127,7 +1370,7 @@ body.qct-page.qct-row-view > .qct-wrapper {
 }
 
 .qct-table[data-table-view="column"] .qct-sticky-col-0 {
-  left: 0;
+  left: var(--qct-sticky-left-0, 0);
   width: var(--qct-sticky-w0);
   min-width: var(--qct-sticky-w0);
   max-width: var(--qct-sticky-w0);
@@ -1136,22 +1379,23 @@ body.qct-page.qct-row-view > .qct-wrapper {
 }
 
 .qct-table[data-table-view="column"] .qct-sticky-col-1 {
-  left: var(--qct-sticky-w0);
+  left: var(--qct-sticky-left-1, var(--qct-sticky-w0));
   width: var(--qct-sticky-w1);
   min-width: var(--qct-sticky-w1);
   max-width: var(--qct-sticky-w1);
 }
 
 .qct-table[data-table-view="column"] .qct-sticky-col-2 {
-  left: calc(var(--qct-sticky-w0) + var(--qct-sticky-w1));
+  left: var(--qct-sticky-left-2, calc(var(--qct-sticky-w0) + var(--qct-sticky-w1)));
   width: var(--qct-sticky-w2);
   min-width: var(--qct-sticky-w2);
   max-width: var(--qct-sticky-w2);
 }
 
 .qct-table[data-table-view="column"] .qct-sticky-col-3 {
-  left: calc(
-    var(--qct-sticky-w0) + var(--qct-sticky-w1) + var(--qct-sticky-w2)
+  left: var(
+    --qct-sticky-left-3,
+    calc(var(--qct-sticky-w0) + var(--qct-sticky-w1) + var(--qct-sticky-w2))
   );
   width: var(--qct-sticky-w3);
   min-width: var(--qct-sticky-w3);
@@ -1159,9 +1403,12 @@ body.qct-page.qct-row-view > .qct-wrapper {
 }
 
 .qct-table[data-table-view="column"] .qct-sticky-col-4 {
-  left: calc(
-    var(--qct-sticky-w0) + var(--qct-sticky-w1) + var(--qct-sticky-w2) +
-      var(--qct-sticky-w3)
+  left: var(
+    --qct-sticky-left-4,
+    calc(
+      var(--qct-sticky-w0) + var(--qct-sticky-w1) + var(--qct-sticky-w2) +
+        var(--qct-sticky-w3)
+    )
   );
   width: var(--qct-sticky-w4);
   min-width: var(--qct-sticky-w4);
@@ -1169,28 +1416,79 @@ body.qct-page.qct-row-view > .qct-wrapper {
 }
 
 .qct-table[data-table-view="column"] .qct-sticky-col-5 {
-  left: calc(
-    var(--qct-sticky-w0) + var(--qct-sticky-w1) + var(--qct-sticky-w2) +
-      var(--qct-sticky-w3) + var(--qct-sticky-w4)
+  left: var(
+    --qct-sticky-left-5,
+    calc(
+      var(--qct-sticky-w0) + var(--qct-sticky-w1) + var(--qct-sticky-w2) +
+        var(--qct-sticky-w3) + var(--qct-sticky-w4)
+    )
   );
   width: var(--qct-sticky-w5);
   min-width: var(--qct-sticky-w5);
   max-width: var(--qct-sticky-w5);
 }
 
-.qct-table[data-table-view="column"] thead .qct-sticky-col-6 {
-  border-right: var(--qct-sticky-group-border);
-  box-shadow: 4px 0 16px -8px rgba(15, 23, 42, 0.18);
-}
-
 .qct-table[data-table-view="column"] .qct-sticky-col-6 {
-  left: calc(
-    var(--qct-sticky-w0) + var(--qct-sticky-w1) + var(--qct-sticky-w2) +
-      var(--qct-sticky-w3) + var(--qct-sticky-w4) + var(--qct-sticky-w5)
+  left: var(
+    --qct-sticky-left-6,
+    calc(
+      var(--qct-sticky-w0) + var(--qct-sticky-w1) + var(--qct-sticky-w2) +
+        var(--qct-sticky-w3) + var(--qct-sticky-w4) + var(--qct-sticky-w5)
+    )
   );
   width: var(--qct-sticky-w6);
   min-width: var(--qct-sticky-w6);
   max-width: var(--qct-sticky-w6);
+}
+
+.qct-table[data-table-view="column"] .qct-sticky-col-7 {
+  left: var(--qct-sticky-left-7);
+  width: var(--qct-sticky-w7);
+  min-width: var(--qct-sticky-w7);
+  max-width: var(--qct-sticky-w7);
+}
+
+.qct-table[data-table-view="column"] .qct-sticky-col-8 {
+  left: var(--qct-sticky-left-8);
+  width: var(--qct-sticky-w8);
+  min-width: var(--qct-sticky-w8);
+  max-width: var(--qct-sticky-w8);
+}
+
+.qct-table[data-table-view="column"] .qct-sticky-col-9 {
+  left: var(--qct-sticky-left-9);
+  width: var(--qct-sticky-w9);
+  min-width: var(--qct-sticky-w9);
+  max-width: var(--qct-sticky-w9);
+}
+
+.qct-table[data-table-view="column"] .qct-sticky-col-10 {
+  left: var(--qct-sticky-left-10);
+  width: var(--qct-sticky-w10);
+  min-width: var(--qct-sticky-w10);
+  max-width: var(--qct-sticky-w10);
+}
+
+.qct-table[data-table-view="column"] thead .qct-th-left-group-end {
+  border-right: var(--qct-sticky-group-border);
+  box-shadow: 4px 0 16px -8px rgba(15, 23, 42, 0.18);
+  overflow: visible;
+}
+
+.qct-table[data-table-view="column"] .qct-sticky-col-11 {
+  left: var(--qct-sticky-left-11);
+  width: var(--qct-sticky-w11);
+  min-width: var(--qct-sticky-w11);
+  max-width: var(--qct-sticky-w11);
+}
+
+.qct-table[data-table-view="column"] .qct-material-col-hidden {
+  display: none;
+  width: 0 !important;
+  min-width: 0 !important;
+  max-width: 0 !important;
+  padding: 0 !important;
+  border: none !important;
 }
 
 .qct-table[data-table-view="column"] tbody .qct-sticky-col {
@@ -1202,24 +1500,20 @@ body.qct-page.qct-row-view > .qct-wrapper {
   will-change: transform;
 }
 
-.qct-table[data-table-view="column"] tbody .qct-sticky-col-6 {
+.qct-table[data-table-view="column"] tbody .qct-td-left-group-end {
   border-right: var(--qct-sticky-group-border);
   box-shadow: 4px 0 14px -6px rgba(15, 23, 42, 0.08);
 }
 
 .qct-table[data-table-view="column"] tbody .qct-tr-even .qct-sticky-col {
-  background-color: var(--qct-row-bg-even);
+  background-color: #ffffff;
 }
 
 .qct-table[data-table-view="column"] tbody .qct-tr-odd .qct-sticky-col {
-  background-color: var(--qct-row-bg-odd);
+  background-color: #f8fafc;
 }
 
-.qct-table[data-table-view="column"] thead .qct-sticky-col-6 {
-  overflow: visible;
-}
-
-.qct-table[data-table-view="column"] thead .qct-sticky-col-6::after {
+.qct-table[data-table-view="column"] thead .qct-th-left-group-end::after {
   content: "";
   position: absolute;
   top: 0;
@@ -1231,30 +1525,30 @@ body.qct-page.qct-row-view > .qct-wrapper {
   z-index: 0;
 }
 
-.qct-table[data-table-view="column"] tbody .qct-sticky-col-6 {
+.qct-table[data-table-view="column"] tbody .qct-td-left-group-end {
   overflow: visible;
 }
 
-.qct-table[data-table-view="column"] tbody .qct-tr-even .qct-sticky-col-6::after {
+.qct-table[data-table-view="column"] tbody .qct-tr-even .qct-td-left-group-end::after {
   content: "";
   position: absolute;
   top: 0;
   right: calc(-1 * var(--qct-sticky-bleed) - var(--qct-sticky-border-w));
   width: var(--qct-sticky-bleed);
   height: 100%;
-  background: var(--qct-row-bg-even);
+  background: #fff;
   pointer-events: none;
   z-index: 0;
 }
 
-.qct-table[data-table-view="column"] tbody .qct-tr-odd .qct-sticky-col-6::after {
+.qct-table[data-table-view="column"] tbody .qct-tr-odd .qct-td-left-group-end::after {
   content: "";
   position: absolute;
   top: 0;
   right: calc(-1 * var(--qct-sticky-bleed) - var(--qct-sticky-border-w));
   width: var(--qct-sticky-bleed);
   height: 100%;
-  background: var(--qct-row-bg-odd);
+  background: #f8fafc;
   pointer-events: none;
   z-index: 0;
 }
@@ -1356,6 +1650,51 @@ body.qct-page.qct-row-view > .qct-wrapper {
   font-family: Outfit, Inter, sans-serif;
 }
 
+/* Demo: sütun genişliği — alt başlık kenarından sürükle */
+.qct-table[data-table-view="row"] .qct-thead-row-sub .qct-th--resizable {
+  position: relative;
+  overflow: visible;
+}
+
+/*
+ * Kolon görünümü — malzeme th sticky (sabitle); teklif th relative (handle containing block).
+ * Malzeme th'lere relative vermeyin: thead/tbody left ofsetleri kayar.
+ */
+.qct-table[data-table-view="column"] .qct-thead-row-sub .qct-sticky-col.qct-th--resizable {
+  overflow: visible;
+}
+
+.qct-table[data-table-view="column"]
+  .qct-thead-row-sub
+  .qct-th--resizable:not(.qct-sticky-col) {
+  position: relative;
+  overflow: visible;
+}
+
+.qct-col-resize-handle {
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: 7px;
+  height: 100%;
+  cursor: col-resize;
+  touch-action: none;
+  z-index: 8;
+}
+
+.qct-col-resize-handle:hover {
+  background: rgba(255, 255, 255, 0.18);
+}
+
+body.qct-col-resizing {
+  cursor: col-resize !important;
+  user-select: none;
+}
+
+body.qct-col-resizing .qct-col-resize-handle {
+  background: rgba(255, 255, 255, 0.22);
+}
+
 /* Gövde hücreleri — realcss padding / tipografi */
 .qct-td {
   padding: 20px 16px;
@@ -1381,12 +1720,26 @@ body.qct-page.qct-row-view > .qct-wrapper {
   vertical-align: middle;
 }
 
-/* Satır görünümü — KDV sonu (gövde): beyaz şerit + dışta gri; başlık diğer th ile aynı */
+/* Satır görünümü — malzeme bloğu sonu (gövde); başlıkta ekstra beyaz şerit olmasın */
 .qct-table[data-table-view="row"] tbody .qct-td.qct-td-left-group-end {
-  border-right: 3px solid var(--qct-kdv-divider-white);
-  box-shadow:
-    2px 0 0 0 var(--qct-kdv-slate-outer),
-    4px 0 14px -6px rgba(15, 23, 42, 0.08);
+  border-right: 2px solid #64748b;
+  box-shadow: 4px 0 14px -6px rgba(15, 23, 42, 0.08);
+}
+
+/* KDV — dar hücrede %20 kırılmasın, ortalı görünsün */
+.qct-table[data-table-view="row"] tbody .qct-sticky-col-11,
+.qct-table[data-table-view="column"] tbody .qct-sticky-col-11 {
+  text-align: center;
+  vertical-align: middle;
+  white-space: nowrap;
+  overflow-wrap: normal;
+  word-break: normal;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Satır görünümü — KDV başlığında ekstra beyaz ayraç olmasın (gövde ile aynı gri) */
+.qct-table[data-table-view="row"] thead [data-material-col="vat"] {
+  border-right: 2px solid #64748b;
 }
 
 .qct-table[data-table-view="column"] tbody .qct-sticky-col-0,
@@ -1413,16 +1766,10 @@ body.qct-page.qct-row-view > .qct-wrapper {
 }
 
 .qct-table[data-table-view="column"] tbody .qct-sticky-col-3,
-.qct-table[data-table-view="row"] tbody .qct-sticky-col-3 {
-  padding: 20px 16px;
-  text-align: center;
-  font-weight: 600;
-  color: #1f2937;
-}
-
 .qct-table[data-table-view="column"] tbody .qct-sticky-col-4,
 .qct-table[data-table-view="column"] tbody .qct-sticky-col-5,
 .qct-table[data-table-view="column"] tbody .qct-sticky-col-6,
+.qct-table[data-table-view="row"] tbody .qct-sticky-col-3,
 .qct-table[data-table-view="row"] tbody .qct-sticky-col-4,
 .qct-table[data-table-view="row"] tbody .qct-sticky-col-5,
 .qct-table[data-table-view="row"] tbody .qct-sticky-col-6 {
@@ -1431,11 +1778,103 @@ body.qct-page.qct-row-view > .qct-wrapper {
   color: #374151;
 }
 
-/* Satır görünümü — firma adı (kolon modda başlıkta); tipografi kod sütununa yakın */
+/* Malzeme meta sütunları — metin okunabilir şekilde sar */
+.qct-table[data-table-view="column"] thead .qct-sticky-col-3,
+.qct-table[data-table-view="column"] thead .qct-sticky-col-4,
+.qct-table[data-table-view="column"] thead .qct-sticky-col-5,
+.qct-table[data-table-view="column"] thead .qct-sticky-col-6,
+.qct-table[data-table-view="column"] thead .qct-sticky-col-7,
+.qct-table[data-table-view="column"] tbody .qct-sticky-col-3,
+.qct-table[data-table-view="column"] tbody .qct-sticky-col-4,
+.qct-table[data-table-view="column"] tbody .qct-sticky-col-5,
+.qct-table[data-table-view="column"] tbody .qct-sticky-col-6,
+.qct-table[data-table-view="column"] tbody .qct-sticky-col-7 {
+  white-space: normal;
+  overflow: visible;
+  overflow-wrap: break-word;
+  word-break: break-word;
+  line-height: 1.35;
+  text-align: center;
+  vertical-align: middle;
+  hyphens: auto;
+}
+
+/* Kolon görünümü — Tipi..KDV (Birim, İstenen T.T.) yatay/dikey ortalı */
+.qct-table[data-table-view="column"] thead .qct-sticky-col-9,
+.qct-table[data-table-view="column"] thead .qct-sticky-col-10,
+.qct-table[data-table-view="column"] thead .qct-sticky-col-11,
+.qct-table[data-table-view="column"] tbody .qct-sticky-col-9,
+.qct-table[data-table-view="column"] tbody .qct-sticky-col-10,
+.qct-table[data-table-view="column"] tbody .qct-sticky-col-11 {
+  text-align: center;
+  vertical-align: middle;
+}
+
+.qct-table[data-table-view="row"] tbody .qct-sticky-col-3,
+.qct-table[data-table-view="row"] tbody .qct-sticky-col-4,
+.qct-table[data-table-view="row"] tbody .qct-sticky-col-5,
+.qct-table[data-table-view="row"] tbody .qct-sticky-col-6,
+.qct-table[data-table-view="row"] tbody .qct-sticky-col-7 {
+  white-space: normal;
+  overflow: visible;
+  overflow-wrap: break-word;
+  word-break: break-word;
+  line-height: 1.35;
+  vertical-align: middle;
+  hyphens: auto;
+}
+
+/* Kolon görünümü — Miktar ortada, tek satır */
+.qct-table[data-table-view="column"] thead .qct-sticky-col-8,
+.qct-table[data-table-view="column"] tbody .qct-sticky-col-8 {
+  text-align: center;
+  vertical-align: middle;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+/*
+ * Kolon görünümü — Birim / İstenen Teslim: fazla daraltınca metin kaybolmasın.
+ * Başlık satırı sarabilir; gövdede dar hücrede yatay kaydırma.
+ */
+.qct-table[data-table-view="column"] thead .qct-sticky-col-9,
+.qct-table[data-table-view="column"] thead .qct-sticky-col-10 {
+  white-space: normal;
+  overflow: visible;
+  overflow-wrap: break-word;
+  word-break: normal;
+  line-height: 1.25;
+  hyphens: none;
+  padding-left: 8px;
+  padding-right: 8px;
+}
+
+.qct-table[data-table-view="column"] tbody .qct-sticky-col-9,
+.qct-table[data-table-view="column"] tbody .qct-sticky-col-10,
+.qct-table[data-table-view="column"] tbody .qct-sticky-col-11 {
+  white-space: normal;
+  overflow: visible;
+  overflow-wrap: normal;
+  word-break: normal;
+  line-height: 1.25;
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  padding-left: 6px;
+  padding-right: 6px;
+}
+
+/* Satır görünümü — Miktar ortada */
+.qct-table[data-table-view="row"] thead .qct-th-row-miktar,
+.qct-table[data-table-view="row"] tbody .qct-sticky-col-8 {
+  text-align: center;
+  vertical-align: middle;
+}
 .qct-table[data-table-view="row"] tbody .qct-col-firma {
   padding: 20px 16px;
   font-weight: 600;
   color: #374151;
+  white-space: normal;
+  word-break: break-word;
 }
 
 .qct-td-price {
@@ -1468,6 +1907,10 @@ body.qct-page.qct-row-view > .qct-wrapper {
   line-height: 1;
 }
 
+/*
+ * Kolon görünümü: birim / toplam — tablo geniş olduğunda sütun şişmesin; tutar+sembol min-content kadar
+ * white-space: nowrap — tutar ile ₺ aynı satırda (overflow-wrap kırılmasın)
+ */
 .qct-table[data-table-view="column"] thead .qct-th.qct-col-unit-price,
 .qct-table[data-table-view="column"] thead .qct-th.qct-col-total,
 .qct-table[data-table-view="column"] tbody .qct-col-unit-price,
@@ -1505,6 +1948,12 @@ body.qct-page.qct-row-view > .qct-wrapper {
 
 .qct-table[data-table-view="column"] thead .qct-th.qct-col-termin,
 .qct-table[data-table-view="column"] tbody .qct-col-termin {
+  white-space: normal;
+  overflow-wrap: normal;
+  word-break: normal;
+  line-height: 1.25;
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
   text-align: center;
   width: 0.0001%;
   min-width: min-content;
@@ -1524,6 +1973,7 @@ body.qct-page.qct-row-view > .qct-wrapper {
   justify-content: center;
 }
 
+/* Satır görünümü: Firma ve teklif sütun başlıkları (malzeme bloğu hariç) */
 .qct-table[data-table-view="row"] .qct-thead-row-sub .qct-th:nth-child(n + 8) {
   text-align: center;
 }
@@ -1564,40 +2014,12 @@ body.qct-page.qct-row-view > .qct-wrapper {
   background: #f8f7f6;
 }
 
-.qct-table[data-table-view="column"]
-  tbody
-  tr.qct-tr-even:not(.qct-tr-total)
-  > .qct-td:not(.price-min):not(.price-max):not(.qct-td--no-offer) {
-  background-color: var(--qct-row-bg-even);
-}
-
-.qct-table[data-table-view="column"]
-  tbody
-  tr.qct-tr-odd:not(.qct-tr-total)
-  > .qct-td:not(.price-min):not(.price-max):not(.qct-td--no-offer) {
-  background-color: var(--qct-row-bg-odd);
-}
-
-.qct-table[data-table-view="row"]
-  tbody
-  tr.qct-tr-even:not(.qct-tr-sep):not(.qct-tr-total)
-  > .qct-td:not(.price-min):not(.price-max) {
-  background-color: var(--qct-row-bg-even);
-}
-
-.qct-table[data-table-view="row"]
-  tbody
-  tr.qct-tr-odd:not(.qct-tr-sep):not(.qct-tr-total)
-  > .qct-td:not(.price-min):not(.price-max) {
-  background-color: var(--qct-row-bg-odd);
-}
-
-/* Firma vurgusu — tablo: saf beyazı “parlatmak” mümkün olmadığı için açık mavi yıkama (silik gri yok) */
+/* Firma vurgusu — kolon görünümü: aynı satırda aynı firmaya ait hücreler (.qct-firm-hover, JS) */
 .qct-table[data-table-view="column"]
   tbody
   tr:not(.qct-tr-total)
   td.qct-td.qct-firm-hover[data-supplier-id] {
-  box-shadow: inset 0 0 0 9999px var(--qct-firm-hover-table-wash);
+  box-shadow: inset 0 0 0 9999px rgba(15, 23, 42, 0.028);
 }
 
 .qct-table[data-table-view="column"]
@@ -1608,51 +2030,29 @@ body.qct-page.qct-row-view > .qct-wrapper {
   tbody
   tr:not(.qct-tr-total)
   td.qct-firm-hover.price-max[data-supplier-id] {
-  box-shadow: inset 0 0 0 9999px var(--qct-firm-hover-table-wash-strong);
+  box-shadow: inset 0 0 0 9999px rgba(15, 23, 42, 0.04);
 }
 
+/* Satır görünümü: yalnızca firma/teklif hücreleri (malzeme sticky sütunları hariç) */
 .qct-table[data-table-view="row"] tbody tr.qct-tr-even:not(.qct-tr-sep):hover td[data-supplier-id],
 .qct-table[data-table-view="row"] tbody tr.qct-tr-odd:not(.qct-tr-sep):hover td[data-supplier-id] {
-  box-shadow: inset 0 0 0 9999px var(--qct-firm-hover-table-wash);
+  box-shadow: inset 0 0 0 9999px rgba(15, 23, 42, 0.028);
 }
 
-/* Kart: hover’da hafif canlanma — gökyüzü gradient + kaldırma gölgesi (karartma yok) */
-.qct-wrapper[data-view-mode="card"] .qct-quote-row[data-supplier-id] {
-  transition:
-    box-shadow 0.2s ease,
-    border-color 0.2s ease,
-    background 0.2s ease;
-}
-
+/* Kart görünümü — aynı malzeme kartı içinde aynı firmaya ait teklif satırları (.qct-firm-hover, JS) */
 .qct-wrapper[data-view-mode="card"] .qct-quote-row.qct-firm-hover[data-supplier-id] {
-  background: linear-gradient(165deg, #ffffff 0%, #f0f9ff 55%, #e0f2fe 100%);
-  border-color: #93c5fd;
-  box-shadow: 0 6px 22px rgba(14, 165, 233, 0.14);
+  box-shadow: inset 0 0 0 9999px rgba(15, 23, 42, 0.028);
 }
 
 .qct-wrapper[data-view-mode="card"] .qct-quote-row.qct-firm-hover.price-min[data-supplier-id] {
-  background: linear-gradient(
-    165deg,
-    rgba(254, 252, 232, 1) 0%,
-    rgba(254, 243, 199, 0.95) 50%,
-    rgba(253, 230, 138, 0.55) 100%
-  );
-  border-color: rgba(234, 179, 8, 0.55);
   box-shadow:
-    0 6px 20px rgba(234, 179, 8, 0.22),
+    inset 0 0 0 9999px rgba(15, 23, 42, 0.04),
     inset 3px 0 0 0 var(--qct-price-min);
 }
 
 .qct-wrapper[data-view-mode="card"] .qct-quote-row.qct-firm-hover.price-max[data-supplier-id] {
-  background: linear-gradient(
-    165deg,
-    #ffffff 0%,
-    rgba(254, 242, 242, 0.98) 45%,
-    rgba(254, 226, 226, 0.65) 100%
-  );
-  border-color: rgba(248, 113, 113, 0.45);
   box-shadow:
-    0 6px 20px rgba(248, 113, 113, 0.16),
+    inset 0 0 0 9999px rgba(15, 23, 42, 0.04),
     inset 3px 0 0 0 var(--qct-price-max);
 }
 
@@ -1809,6 +2209,7 @@ body.qct-page.qct-row-view > .qct-wrapper {
   box-sizing: border-box;
 }
 
+/* nowrap masaüstü kur satırında; mobilde dar sütunda taşmayı önlemek için sarılır */
 .qct-currency-rate--mobile .qct-currency-rate__main,
 .qct-currency-rate--mobile .qct-currency-rate__date {
   white-space: normal;
@@ -1872,6 +2273,7 @@ body.qct-page.qct-row-view > .qct-wrapper {
   .qct-footer-content {
     --qct-footer-mobile-control-h: 44px;
     display: grid;
+    /* minmax(0,1fr): grid öğelerinin içerik genişliğiyle yatay taşmayı engeller */
     grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
     gap: 8px;
     align-items: stretch;
@@ -1885,10 +2287,12 @@ body.qct-page.qct-row-view > .qct-wrapper {
     display: none !important;
   }
 
+  /* Mobil: döviz kuru satırı yok (yalnızca geniş ekranda para birimi gövdesinde) */
   #qctCurrencyRateMobile {
     display: none !important;
   }
 
+  /* Seçilenler toplamı: mobilde yalnızca rakam; sembol PB seçicide */
   #selectedTotal .qct-money__sym {
     display: none !important;
   }
@@ -2083,6 +2487,19 @@ body.qct-page.qct-row-view > .qct-wrapper {
   border-color: #475569;
 }
 
+.qct-currency-btn:disabled,
+.qct-currency-btn.qct-currency-btn--disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+  pointer-events: none;
+}
+
+.qct-wrapper[data-currency-locked="1"] .qct-currency-mobile__opt:disabled,
+.qct-wrapper[data-currency-locked="1"] details.qct-currency-mobile[data-locked] {
+  pointer-events: none;
+  opacity: 0.55;
+}
+
 .qct-footer-field-legend {
   font-size: 12px;
   font-weight: 700;
@@ -2095,6 +2512,18 @@ body.qct-page.qct-row-view > .qct-wrapper {
 /* Türkçe: SEÇİLENLER — uppercase İ→I bozar; etiket HTML’de büyük harf */
 fieldset.qct-selected-total-box > legend.qct-footer-field-legend {
   text-transform: none;
+}
+
+/* Mobil fieldset üst çizgisi: legend maskesi yazı genişliğinde (genel padding’i ezmek için sonra) */
+@media (max-width: 1024px) {
+  fieldset.qct-selected-total-box > legend.qct-footer-field-legend,
+  fieldset.qct-currency-mobile-field > legend.qct-footer-field-legend {
+    padding: 0 2px;
+    width: max-content;
+    max-width: 100%;
+    margin-inline: auto;
+    box-sizing: border-box;
+  }
 }
 
 /* PC’de solda caption; mobilde legend — caption yalnızca geniş ekranda gösterilir */
@@ -2198,6 +2627,42 @@ fieldset.qct-selected-total-box > legend.qct-footer-field-legend {
   background: #f1f5f9;
 }
 
+.qct-context-menu-section {
+  border-top: 1px solid #e2e8f0;
+  margin-top: 4px;
+  padding-top: 4px;
+}
+
+.qct-context-menu-section-title {
+  padding: 6px 12px 4px;
+  font-size: 11px;
+  font-weight: 600;
+  color: #64748b;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.qct-context-menu-check {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 12px;
+  cursor: pointer;
+  border-radius: 6px;
+  font-size: 13px;
+  color: #334155;
+  user-select: none;
+}
+
+.qct-context-menu-check:hover {
+  background: #f1f5f9;
+}
+
+.qct-context-menu-check input {
+  margin: 0;
+  flex-shrink: 0;
+}
+
 .font-heading {
   font-family: Outfit, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
   font-weight: 600;
@@ -2275,6 +2740,73 @@ tbody td.sticky {
   background: #059669;
   border-color: #059669;
   color: #ffffff;
+}
+
+.qct-wrapper[data-read-only="1"] .qct-col-select,
+.qct-wrapper[data-read-only="1"] .qct-td-select,
+.qct-wrapper[data-read-only="1"] .qct-quote-row__action {
+  cursor: not-allowed;
+}
+
+.qct-wrapper[data-read-only="1"] .select-btn.select-btn--readonly,
+.qct-wrapper[data-read-only="1"] .select-btn:disabled:not(.select-btn--no-offer) {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.qct-wrapper[data-read-only="1"] .select-btn.selected.select-btn--readonly,
+.qct-wrapper[data-read-only="1"] .select-btn.selected:disabled:not(.select-btn--no-offer) {
+  opacity: 0.72;
+  filter: saturate(0.85);
+}
+
+.qct-siparis-input--readonly,
+.qct-wrapper[data-read-only="1"] .qct-siparis-input:not(:disabled):not(.qct-siparis-input--idle) {
+  background: #eef2f6;
+  color: #475569;
+  cursor: not-allowed;
+}
+
+/* Salt okunur: tablo / kart listesi hafif gri zemin */
+.qct-wrapper[data-read-only="1"] .qct-table-container {
+  background: #f1f5f9;
+  border-radius: 10px;
+  box-shadow: inset 0 0 0 1px #e2e8f0;
+}
+
+.qct-wrapper[data-read-only="1"] .qct-table-scroll,
+.qct-wrapper[data-read-only="1"] .qct-mobile-cards--row {
+  background: #f1f5f9;
+}
+
+.qct-wrapper[data-read-only="1"] .qct-table .qct-tr-even .qct-td:not(.qct-td-sticky):not(.qct-sticky-col):not(.price-min):not(.price-max),
+.qct-wrapper[data-read-only="1"] .qct-table .qct-tr-even .qct-td-sticky:not(.price-min):not(.price-max),
+.qct-wrapper[data-read-only="1"] .qct-table .qct-tr-even .qct-sticky-col:not(.price-min):not(.price-max) {
+  background-color: #f8fafc;
+}
+
+.qct-wrapper[data-read-only="1"] .qct-table .qct-tr-odd .qct-td:not(.qct-td-sticky):not(.qct-sticky-col):not(.price-min):not(.price-max),
+.qct-wrapper[data-read-only="1"] .qct-table .qct-tr-odd .qct-td-sticky:not(.price-min):not(.price-max),
+.qct-wrapper[data-read-only="1"] .qct-table .qct-tr-odd .qct-sticky-col:not(.price-min):not(.price-max) {
+  background-color: #f1f5f9;
+}
+
+.qct-wrapper[data-read-only="1"] .qct-item-card {
+  background: #f8fafc;
+  border-color: #e2e8f0;
+}
+
+/* Kolon görünümü: firma bu kalem için teklif yok (0 + seçim kapalı) */
+.qct-table[data-table-view="column"] .qct-td--no-offer {
+  background: #f8fafc;
+  color: #64748b;
+}
+
+.qct-table[data-table-view="column"] .select-btn.select-btn--no-offer {
+  opacity: 0.5;
+  cursor: not-allowed;
+  border-color: #e2e8f0;
+  background: #f1f5f9;
 }
 
 .price-min {
@@ -2504,23 +3036,25 @@ tbody tr.bg-slate-700 {
   }
 
   .qct-table[data-table-view="column"] {
-    min-width: 1100px;
+    min-width: 1400px;
+    --qct-sticky-w0: 36px;
+    --qct-sticky-w1: 220px;
+    --qct-sticky-w2: 120px;
+    --qct-sticky-w3: 68px;
+    --qct-sticky-w4: 72px;
+    --qct-sticky-w5: 88px;
+    --qct-sticky-w6: 80px;
+    --qct-sticky-w7: 76px;
+    --qct-sticky-w8: 70px;
+    --qct-sticky-w9: 56px;
+    --qct-sticky-w10: 100px;
+    --qct-sticky-w11: 72px;
   }
 
   .qct-thead-row-main .qct-th,
   .qct-thead-row-sub .qct-th {
     padding: 10px 8px;
     font-size: 12px;
-  }
-
-  .qct-table[data-table-view="column"] {
-    --qct-sticky-w0: 36px;
-    --qct-sticky-w1: 220px;
-    --qct-sticky-w2: 120px;
-    --qct-sticky-w3: 70px;
-    --qct-sticky-w4: 70px;
-    --qct-sticky-w5: 110px;
-    --qct-sticky-w6: 80px;
   }
 
   .qct-table[data-table-view="column"] tbody .qct-sticky-col-0,
@@ -2609,31 +3143,46 @@ tbody tr.bg-slate-700 {
   position: static;
   left: auto;
   z-index: auto;
+  width: auto;
+  min-width: auto;
+  max-width: none;
 }
 
-.qct-wrapper.qct-column-sticky-off .qct-table[data-table-view="column"] thead .qct-sticky-col-0,
-.qct-wrapper.qct-column-sticky-off .qct-table[data-table-view="column"] thead .qct-sticky-col-1,
-.qct-wrapper.qct-column-sticky-off .qct-table[data-table-view="column"] thead .qct-sticky-col-2,
-.qct-wrapper.qct-column-sticky-off .qct-table[data-table-view="column"] thead .qct-sticky-col-3,
-.qct-wrapper.qct-column-sticky-off .qct-table[data-table-view="column"] thead .qct-sticky-col-4,
-.qct-wrapper.qct-column-sticky-off .qct-table[data-table-view="column"] thead .qct-sticky-col-5,
-.qct-wrapper.qct-column-sticky-off .qct-table[data-table-view="column"] thead .qct-sticky-col-6,
-.qct-wrapper.qct-column-sticky-off .qct-table[data-table-view="column"] tbody .qct-sticky-col-0,
-.qct-wrapper.qct-column-sticky-off .qct-table[data-table-view="column"] tbody .qct-sticky-col-1,
-.qct-wrapper.qct-column-sticky-off .qct-table[data-table-view="column"] tbody .qct-sticky-col-2,
-.qct-wrapper.qct-column-sticky-off .qct-table[data-table-view="column"] tbody .qct-sticky-col-3,
-.qct-wrapper.qct-column-sticky-off .qct-table[data-table-view="column"] tbody .qct-sticky-col-4,
-.qct-wrapper.qct-column-sticky-off .qct-table[data-table-view="column"] tbody .qct-sticky-col-5,
-.qct-wrapper.qct-column-sticky-off .qct-table[data-table-view="column"] tbody .qct-sticky-col-6 {
+.qct-wrapper.qct-column-sticky-off .qct-table[data-table-view="column"] thead .qct-sticky-col,
+.qct-wrapper.qct-column-sticky-off .qct-table[data-table-view="column"] tbody .qct-sticky-col {
   position: static;
   left: auto;
   will-change: auto;
+  width: auto;
+  min-width: auto;
+  max-width: none;
+}
+
+.qct-wrapper.qct-column-sticky-off
+  .qct-table[data-table-view="column"]
+  thead
+  .qct-th-left-group-end,
+.qct-wrapper.qct-column-sticky-off
+  .qct-table[data-table-view="column"]
+  tbody
+  .qct-td-left-group-end {
+  box-shadow: none;
+}
+
+/* Kaydır modu: malzeme th static — resize handle için relative (tbody static kalır) */
+.qct-wrapper.qct-column-sticky-off
+  .qct-table[data-table-view="column"]
+  .qct-thead-row-sub
+  .qct-sticky-col.qct-th--resizable {
+  position: relative;
+  left: auto;
+  overflow: visible;
 }
 
 .qct-wrapper.qct-column-sticky-off .qct-table[data-table-view="column"] .qct-thead-row-main .qct-th-sticky-group::after,
-.qct-wrapper.qct-column-sticky-off .qct-table[data-table-view="column"] thead .qct-sticky-col-6::after,
-.qct-wrapper.qct-column-sticky-off .qct-table[data-table-view="column"] tbody .qct-tr-even .qct-sticky-col-6::after,
-.qct-wrapper.qct-column-sticky-off .qct-table[data-table-view="column"] tbody .qct-tr-odd .qct-sticky-col-6::after,
+.qct-wrapper.qct-column-sticky-off .qct-table[data-table-view="column"] thead .qct-th-left-group-end::after,
+.qct-wrapper.qct-column-sticky-off .qct-table[data-table-view="column"] tbody .qct-tr-even .qct-td-left-group-end::after,
+.qct-wrapper.qct-column-sticky-off .qct-table[data-table-view="column"] tbody .qct-tr-odd .qct-td-left-group-end::after,
 .qct-wrapper.qct-column-sticky-off .qct-table[data-table-view="column"] tbody .qct-tr-total .qct-td-sticky-group::after {
   display: none;
 }
@@ -2840,22 +3389,28 @@ tbody tr.bg-slate-700 {
   min-width: 0;
 }
 
-/* Kart: 10 alan — 5 sütun × 2 satır (sütun içi çiftler); mobilde 2 sütun, ek alanlar gizli */
+/* Kart: 8 alan — 4 sütun × 2 satır; mobilde 2 sütun, ek alanlar gizli */
 .qct-wrapper[data-view-mode="card"] .qct-item-card__meta--grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 0.45rem 0.75rem;
   align-items: start;
+  width: 100%;
+  max-width: none;
+  box-sizing: border-box;
 }
 
-/* Kart: Kod/Miktar vb. ile "Teklifler" başlığı aynı sol hizada (.qct-item-card__quotes sol padding ile eşleşir) */
+/* Kart: malzeme detayı kart genişliğine yayılır (head padding yeterli) */
 .qct-wrapper[data-view-mode="card"] .qct-item-card__meta-wrap {
-  padding-left: 5px;
+  width: 100%;
+  padding-left: 0;
+  padding-right: 0;
   box-sizing: border-box;
 }
 
 .qct-wrapper[data-view-mode="card"] .qct-item-card__meta {
   padding-left: 0;
+  width: 100%;
 }
 
 .qct-item-card__meta-row {
@@ -2870,7 +3425,7 @@ tbody tr.bg-slate-700 {
   font-weight: 600;
   color: #64748b;
   font-size: 11px;
-  text-transform: uppercase;
+  /* text-transform: uppercase — Türkçe İ/ı bozulduğu için kaldırıldı; metin TS’te TİPİ vb. */
   letter-spacing: 0.02em;
 }
 
@@ -2878,6 +3433,29 @@ tbody tr.bg-slate-700 {
   margin: 0;
   color: #1e293b;
   font-weight: 500;
+}
+
+/* Kart: `ETİKET: değer` tek satır (dt/dd yerine) */
+.qct-item-card__meta-row--colon {
+  display: block;
+  grid-template-columns: unset;
+  gap: 0;
+  margin: 0 0 6px 0;
+  line-height: 1.45;
+  font-size: 12px;
+  color: #1e293b;
+  font-weight: 500;
+}
+
+.qct-item-card__meta-col .qct-item-card__meta-row--colon:last-child {
+  margin-bottom: 0;
+}
+
+.qct-item-card__meta-row--colon .qct-item-card__meta-k {
+  font-weight: 600;
+  color: #64748b;
+  font-size: 11px;
+  letter-spacing: 0.02em;
 }
 
 .qct-item-card__quotes {
@@ -2896,7 +3474,6 @@ tbody tr.bg-slate-700 {
 .qct-item-card__quotes-label {
   font-size: 11px;
   font-weight: 700;
-  text-transform: uppercase;
   letter-spacing: 0.06em;
   color: #64748b;
   margin: 0 0 10px;
@@ -2908,7 +3485,7 @@ tbody tr.bg-slate-700 {
 .qct-wrapper[data-view-mode="card"] .qct-item-card__quotes {
   border: 1px solid #e2e8f0;
   border-radius: 10px;
-  padding: 12px 10px 14px 5px;
+  padding: 12px;
   margin-top: 12px;
 }
 
@@ -2933,7 +3510,7 @@ tbody tr.bg-slate-700 {
   margin-bottom: 8px;
   border-radius: 10px;
   border: 1px solid #e2e8f0;
-  background: var(--qct-row-bg-even);
+  background: #ffffff;
 }
 
 /* Kart teklif satırı: üstte firma + (mobilde) teslim, sağda seç; altta istatistikler */
@@ -2981,11 +3558,7 @@ tbody tr.bg-slate-700 {
 }
 
 .qct-item-card--even .qct-quote-row {
-  background: var(--qct-row-bg-even);
-}
-
-.qct-item-card--odd .qct-quote-row {
-  background: var(--qct-row-bg-odd);
+  background: #ffffff;
 }
 
 .qct-quote-row--last-offer {
@@ -3047,7 +3620,6 @@ tbody tr.bg-slate-700 {
   font-size: 10px;
   font-weight: 600;
   color: #94a3b8;
-  text-transform: uppercase;
   letter-spacing: 0.03em;
 }
 
@@ -3153,6 +3725,11 @@ tbody tr.bg-slate-700 {
   background: rgba(237, 189, 191, 0.3);
 }
 
+/**taşma sorunu**/
+.themeLight {
+    min-height: 0 !important;
+}
+
 /* Kart görünümü — geniş ekran: daha büyük tip ve ölçüler */
 @media (min-width: 1025px) {
   .qct-wrapper[data-view-mode="card"] .qct-mobile-cards--row {
@@ -3165,7 +3742,7 @@ tbody tr.bg-slate-700 {
   }
 
   .qct-wrapper[data-view-mode="card"] .qct-item-card__head {
-    padding: 18px 12px 14px 15px;
+    padding: 18px 12px 14px;
   }
 
   .qct-wrapper[data-view-mode="card"] .qct-item-card__head-row .qct-item-card__title {
@@ -3177,24 +3754,28 @@ tbody tr.bg-slate-700 {
   .qct-wrapper[data-view-mode="card"] .qct-item-card__meta-wrap {
     display: block;
     width: 100%;
-    padding-left: 7px;
+    padding-left: 0;
+    padding-right: 0;
     box-sizing: border-box;
   }
 
   .qct-wrapper[data-view-mode="card"] .qct-item-card__meta--grid {
-    grid-template-columns: repeat(5, minmax(0, 1fr));
-    gap: 0.85rem 1rem;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 0.85rem 1.5rem;
     font-size: 15px;
     padding-left: 0;
+    width: 100%;
+    max-width: none;
+  }
+
+  .qct-wrapper[data-view-mode="card"] .qct-item-card__meta-col {
+    gap: 0.85rem;
+    min-width: 0;
   }
 
   .qct-wrapper[data-view-mode="card"] .qct-item-card__meta-col--extra {
     display: flex !important;
     flex-direction: column;
-    gap: 0.85rem;
-  }
-
-  .qct-wrapper[data-view-mode="card"] .qct-item-card__meta-col {
     gap: 0.85rem;
   }
 
@@ -3213,8 +3794,20 @@ tbody tr.bg-slate-700 {
     font-size: 15px;
   }
 
+  .qct-wrapper[data-view-mode="card"] .qct-item-card__meta--grid .qct-item-card__meta-row--colon {
+    font-size: 15px;
+  }
+
+  .qct-wrapper[data-view-mode="card"]
+    .qct-item-card__meta--grid
+    .qct-item-card__meta-row--colon
+    .qct-item-card__meta-k {
+    font-size: 13px;
+    white-space: nowrap;
+  }
+
   .qct-wrapper[data-view-mode="card"] .qct-item-card__quotes {
-    padding: 14px 12px 18px 7px;
+    padding: 14px 12px 18px;
     border-radius: 12px;
     margin-top: 16px;
   }
@@ -3367,6 +3960,14 @@ tbody tr.bg-slate-700 {
     vertical-align: top;
   }
 
+  .qct-table[data-table-view="row"] tbody .qct-sticky-col-3,
+  .qct-table[data-table-view="row"] tbody .qct-sticky-col-4,
+  .qct-table[data-table-view="row"] tbody .qct-sticky-col-5,
+  .qct-table[data-table-view="row"] tbody .qct-sticky-col-6,
+  .qct-table[data-table-view="row"] tbody .qct-sticky-col-7 {
+    vertical-align: middle;
+  }
+
   /* Kart görünümü — telefon/tablet: kompakt tip, meta 2×2, teslim üst satırda (Seç ile hizalı) */
   .qct-wrapper[data-view-mode="card"] .qct-item-card {
     margin-bottom: 10px;
@@ -3386,10 +3987,10 @@ tbody tr.bg-slate-700 {
     margin: 0;
   }
 
-  /* quotes ile aynı yatay iç boşluk: sağ sütun (teslim/KDV) ile Teklifler içeriği sağ kenarda hizalı */
+  /* quotes ile aynı yatay iç boşluk — head padding ile hizalı */
   .qct-wrapper[data-view-mode="card"] .qct-item-card__meta-wrap {
-    padding-left: 5px;
-    padding-right: 8px;
+    padding-left: 0;
+    padding-right: 0;
     box-sizing: border-box;
   }
 
@@ -3402,6 +4003,8 @@ tbody tr.bg-slate-700 {
     padding-left: 0;
     padding-right: 0;
     box-sizing: border-box;
+    width: 100%;
+    max-width: none;
   }
 
   .qct-wrapper[data-view-mode="card"] .qct-item-card__meta--grid .qct-item-card__meta-row {
@@ -3418,12 +4021,30 @@ tbody tr.bg-slate-700 {
     font-size: 11px;
   }
 
+  .qct-wrapper[data-view-mode="card"] .qct-item-card__meta--grid .qct-item-card__meta-row--colon {
+    font-size: 11px;
+  }
+
+  .qct-wrapper[data-view-mode="card"]
+    .qct-item-card__meta--grid
+    .qct-item-card__meta-row--colon
+    .qct-item-card__meta-k {
+    font-size: 10px;
+  }
+
   /* Sağ sütun (İstenen teslim / KDV) — önceki 2×2 düzenindeki sağ blok ile aynı */
   .qct-wrapper[data-view-mode="card"]
     .qct-item-card__meta--grid
     > .qct-item-card__meta-col:nth-child(2)
     .qct-item-card__meta-row
     dd {
+    text-align: right;
+  }
+
+  .qct-wrapper[data-view-mode="card"]
+    .qct-item-card__meta--grid
+    > .qct-item-card__meta-col:nth-child(2)
+    .qct-item-card__meta-row--colon {
     text-align: right;
   }
 
@@ -3687,4 +4308,6 @@ tbody tr.bg-slate-700 {
     border-top: 1px solid #ccc !important;
     padding-top: 0.5rem !important;
   }
+  
 }
+

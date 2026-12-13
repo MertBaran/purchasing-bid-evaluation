@@ -1,6 +1,10 @@
 # purchasing-bid-evaluation
 
-Satın alma süreçlerinde teklif mukayese tablosu ve ilgili export (Excel, PDF, Word, sipariş PDF) içeren proje.
+Teklif değerlendirme ekranı: mukayese tablosu, kısmi veya genel satın alma seçimi ve onaylı tekliflerin Excel, PDF ve Word çıktısı.
+
+![Teklif değerlendirme ekranı](docs/teklif-degerlendirme.png)
+
+Değerlendirme çıktıları görevlendirilen personel bilgileri, piyasa fiyat araştırma formu ve onay belgesidir. Repoda kurum logosu yoktur. PDF logosu, istek gövdesinde `logoImageUrl` verilirse oradan okunur.
 
 ## Gereksinimler
 

@@ -116,13 +116,6 @@
               </details>
               <button
                 type="button"
-                class="qct-btn qct-btn-primary"
-                data-action="generate-link"
-              >
-                Link Üret
-              </button>
-              <button
-                type="button"
                 class="qct-btn qct-btn-print"
                 data-action="print-page"
                 title="İndirilen PDF ile aynı belgeyi sunucuda üretir ve yazdırır"
@@ -135,7 +128,20 @@
       </div>
     </div>
     <div class="qct-table-container">
-      <div class="qct-legend-above-toolbar qct-no-print">
+      <div
+        id="qctFilterBar"
+        class="qct-filter-bar qct-no-print"
+        role="search"
+        aria-label="Malzeme detaylarında ara"
+      >
+        <input
+          type="search"
+          id="qctFilterSearch"
+          class="qct-filter-search"
+          placeholder="Malzeme Detaylarında ara"
+          autocomplete="off"
+          enterkeyhint="search"
+        />
         <button
           type="button"
           class="qct-btn qct-btn-secondary qct-card-collapse-all-toggle qct-card-collapse-all-toggle--above qct-no-print"

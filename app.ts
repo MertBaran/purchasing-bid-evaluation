@@ -1,4 +1,7 @@
-import { siparisFormDevModeFromLocation, mountSiparisFormDev } from "./siparisFormDev.js";
+import {
+  siparisFormDevModeFromLocation,
+  mountSiparisFormDev,
+} from "./siparisFormDev.js";
 
 // Para birimi tanımlamaları
 interface Currency {
@@ -15,9 +18,21 @@ const DEFAULT_TRY_PER_GBP = 60.6833;
 
 const DEFAULT_CURRENCIES: Record<string, Currency> = {
   TRY: { symbol: "₺", rate: 1 },
-  USD: { symbol: "$", rate: 1 / DEFAULT_TRY_PER_USD, rateDate: DEFAULT_FX_RATE_DATE },
-  EUR: { symbol: "€", rate: 1 / DEFAULT_TRY_PER_EUR, rateDate: DEFAULT_FX_RATE_DATE },
-  GBP: { symbol: "£", rate: 1 / DEFAULT_TRY_PER_GBP, rateDate: DEFAULT_FX_RATE_DATE },
+  USD: {
+    symbol: "$",
+    rate: 1 / DEFAULT_TRY_PER_USD,
+    rateDate: DEFAULT_FX_RATE_DATE,
+  },
+  EUR: {
+    symbol: "€",
+    rate: 1 / DEFAULT_TRY_PER_EUR,
+    rateDate: DEFAULT_FX_RATE_DATE,
+  },
+  GBP: {
+    symbol: "£",
+    rate: 1 / DEFAULT_TRY_PER_GBP,
+    rateDate: DEFAULT_FX_RATE_DATE,
+  },
 };
 const DEFAULT_CURRENCY_CODES = Object.keys(DEFAULT_CURRENCIES);
 
@@ -58,12 +73,644 @@ const ENABLE_MULTI_SUPPLIER_SELECTION = ENABLE_ALINACAK_MIKTAR_INPUT && true;
 const CAP_ALINACAK_SUM_AT_TALEP =
   ENABLE_ALINACAK_MIKTAR_INPUT && ENABLE_MULTI_SUPPLIER_SELECTION && false;
 
-const LEFT_COL_COUNT = 7;
+/**
+ * Yerel simülasyon: `TeklifDegerlendirme.rdlSatinAlmaYontemi.value` ("KISMI" | "GENEL").
+ * KISMI: kalem bazında en düşük birim fiyat; GENEL: tüm kalemlere teklif veren firmalar arasında en düşük alt toplam.
+ */
+type SatinAlmaYontemi = "KISMI" | "GENEL";
+const DEFAULT_SATIN_ALMA_YONTEMI: SatinAlmaYontemi = "KISMI";
+const SATIN_ALMA_YONTEMI_STORAGE_KEY = "qct-satin-alma-yontemi";
+let satinAlmaYontemi: SatinAlmaYontemi = DEFAULT_SATIN_ALMA_YONTEMI;
+
+function normalizeSatinAlmaYontemi(raw: unknown): SatinAlmaYontemi {
+  const s = String(raw ?? "")
+    .trim()
+    .toUpperCase();
+  return s === "GENEL" ? "GENEL" : "KISMI";
+}
+
+function getSatinAlmaYontemi(): SatinAlmaYontemi {
+  if (typeof window !== "undefined") {
+    const override = (
+      window as Window & { __QCT_SATIN_ALMA_YONTEMI__?: string }
+    ).__QCT_SATIN_ALMA_YONTEMI__;
+    if (override != null && String(override).trim() !== "") {
+      return normalizeSatinAlmaYontemi(override);
+    }
+  }
+  return satinAlmaYontemi;
+}
+
+function setSatinAlmaYontemi(value: SatinAlmaYontemi): void {
+  satinAlmaYontemi = normalizeSatinAlmaYontemi(value);
+  if (typeof window !== "undefined") {
+    (
+      window as Window & { __QCT_SATIN_ALMA_YONTEMI__?: string }
+    ).__QCT_SATIN_ALMA_YONTEMI__ = satinAlmaYontemi;
+    try {
+      sessionStorage.setItem(SATIN_ALMA_YONTEMI_STORAGE_KEY, satinAlmaYontemi);
+    } catch {
+      /* ignore */
+    }
+  }
+  syncSatinAlmaYontemiUi();
+  applyOptimalSelectionBySatinAlmaYontemi();
+  renderTable();
+  updateSelectedTotal();
+}
+
+function loadSatinAlmaYontemiFromStorage(): void {
+  if (typeof window === "undefined") return;
+  try {
+    const stored = sessionStorage.getItem(SATIN_ALMA_YONTEMI_STORAGE_KEY);
+    if (stored) satinAlmaYontemi = normalizeSatinAlmaYontemi(stored);
+  } catch {
+    /* ignore */
+  }
+}
+
+function syncSatinAlmaYontemiUi(): void {
+  const v = getSatinAlmaYontemi();
+  getQctScope()
+    .querySelectorAll<HTMLInputElement>('input[name="qctSatinAlmaYontemi"]')
+    .forEach((el) => {
+      el.checked = el.value === v;
+    });
+  const bar = getQctScope().querySelector(".qct-teklif-grup-bar");
+  bar?.setAttribute("data-satin-alma-yontemi", v);
+}
+
+function initSatinAlmaYontemiControl(): void {
+  loadSatinAlmaYontemiFromStorage();
+  syncSatinAlmaYontemiUi();
+  getQctScope()
+    .querySelectorAll<HTMLInputElement>('input[name="qctSatinAlmaYontemi"]')
+    .forEach((el) => {
+      el.addEventListener("change", () => {
+        if (!el.checked) return;
+        setSatinAlmaYontemi(normalizeSatinAlmaYontemi(el.value));
+      });
+    });
+}
+
+/**
+ * Mukayese tablosu salt okunur mod.
+ * Dev/test: `window.__QCT_READ_ONLY__ = false` ile kapatılabilir.
+ */
+const READ_ONLY = false;
+
+function isReadOnly(): boolean {
+  if (typeof window !== "undefined") {
+    const override = (window as Window & { __QCT_READ_ONLY__?: boolean })
+      .__QCT_READ_ONLY__;
+    if (typeof override === "boolean") return override;
+  }
+  return READ_ONLY;
+}
+
+function selectButtonHtml(
+  isSelected: boolean,
+  itemId: number,
+  supplierId: number,
+): string {
+  const ro = isReadOnly();
+  const dis = ro ? ' disabled aria-disabled="true" tabindex="-1"' : "";
+  const title = ro ? ' title="Salt okunur mod"' : "";
+  const cls = `select-btn${isSelected ? " selected" : ""}${ro ? " select-btn--readonly" : ""}`;
+  return `<button type="button" class="${cls}" data-action="select-item" data-item-id="${itemId}" data-supplier-id="${supplierId}"${dis}${title}>${isSelected ? "✓" : ""}</button>`;
+}
+
+function syncReadOnlyToolbar(rootEl: HTMLElement | null): void {
+  if (!rootEl) return;
+  rootEl.setAttribute("data-read-only", isReadOnly() ? "1" : "0");
+}
+
+type MaterialColId =
+  | "idx"
+  | "material"
+  | "code"
+  | "itemType"
+  | "brand"
+  | "model"
+  | "mainGroup"
+  | "subGroup"
+  | "quantity"
+  | "unit"
+  | "requestTermin"
+  | "vat";
+
+interface MaterialColDef {
+  id: MaterialColId;
+  label: string;
+  stickyIndex: number;
+  widthPx: number;
+  hideable: boolean;
+}
+
+const MATERIAL_DETAIL_COLUMNS: MaterialColDef[] = [
+  { id: "idx", label: "#", stickyIndex: 0, widthPx: 44, hideable: false },
+  {
+    id: "material",
+    label: "Malzeme Adı",
+    stickyIndex: 1,
+    widthPx: 350,
+    hideable: false,
+  },
+  { id: "code", label: "Kodu", stickyIndex: 2, widthPx: 150, hideable: false },
+  {
+    id: "itemType",
+    label: "Tipi",
+    stickyIndex: 3,
+    widthPx: 112,
+    hideable: true,
+  },
+  { id: "brand", label: "Marka", stickyIndex: 4, widthPx: 120, hideable: true },
+  { id: "model", label: "Model", stickyIndex: 5, widthPx: 140, hideable: true },
+  {
+    id: "mainGroup",
+    label: "Ana Grup",
+    stickyIndex: 6,
+    widthPx: 112,
+    hideable: true,
+  },
+  {
+    id: "subGroup",
+    label: "Alt Grup",
+    stickyIndex: 7,
+    widthPx: 104,
+    hideable: true,
+  },
+  {
+    id: "quantity",
+    label: "Miktar",
+    stickyIndex: 8,
+    widthPx: 100,
+    hideable: true,
+  },
+  { id: "unit", label: "Birim", stickyIndex: 9, widthPx: 80, hideable: true },
+  {
+    id: "requestTermin",
+    label: "İstenen Teslim Tarihi",
+    stickyIndex: 10,
+    widthPx: 156,
+    hideable: true,
+  },
+  {
+    id: "vat",
+    label: "KDV (%)",
+    stickyIndex: 11,
+    widthPx: 100,
+    hideable: true,
+  },
+];
+
+const LEFT_COL_COUNT = MATERIAL_DETAIL_COLUMNS.length;
+const MATERIAL_COL_HIDDEN_STORAGE_KEY = "qct-mukayese-hidden-material-cols";
+/** Kolon görünümü — session yokken gizli: Ana Grup, Alt Grup */
+const DEFAULT_HIDDEN_MATERIAL_COLS: readonly MaterialColId[] = [
+  "mainGroup",
+  "subGroup",
+];
+let hiddenMaterialCols = new Set<MaterialColId>();
+
+interface ItemFilter {
+  search: string;
+}
+
+const DEFAULT_ITEM_FILTER: ItemFilter = {
+  search: "",
+};
+
+let itemFilter: ItemFilter = { ...DEFAULT_ITEM_FILTER };
+let itemFilterSearchDebounce: ReturnType<typeof setTimeout> | null = null;
+
 const SUPPLIER_SUBCOL_COUNT = ENABLE_ALINACAK_MIKTAR_INPUT ? 6 : 5;
 /** Satır görünümü: sol blok + firma + teklif sütunları (Alınacak açıksa +1) */
 const ROW_VIEW_QUOTE_COL_COUNT = ENABLE_ALINACAK_MIKTAR_INPUT ? 7 : 6;
 /** Tablet / telefon — bu genişlik ve altında satır görünümü (otomatik) */
 const MOBILE_MAX_WIDTH = 1024;
+
+/** Demo: kolon/s satır görünümü sütun genişliği (sessionStorage). */
+const DEMO_COL_WIDTH_STORAGE_KEY = "qct-demo-col-widths-v1";
+let demoColWidthOverrides: Record<string, number> = {};
+
+const ROW_MATERIAL_DEFAULT_WIDTHS: Record<number, number> = {
+  0: 38,
+  1: 120,
+  2: 84,
+  3: 92,
+  4: 108,
+  5: 124,
+  6: 92,
+  7: 88,
+  8: 68,
+  9: 60,
+  10: 112,
+  11: 84,
+};
+
+interface DemoQuoteColResizeDef {
+  key: string;
+  cssVar: string;
+  default: number;
+  min: number;
+  max: number;
+}
+
+const COLUMN_QUOTE_COL_RESIZE_DEFS: DemoQuoteColResizeDef[] = [
+  { key: "qty", cssVar: "--qct-col-qty-w", default: 100, min: 72, max: 160 },
+  ...(ENABLE_ALINACAK_MIKTAR_INPUT
+    ? [
+        {
+          key: "siparis",
+          cssVar: "--qct-col-siparis-w",
+          default: 118,
+          min: 88,
+          max: 180,
+        } satisfies DemoQuoteColResizeDef,
+      ]
+    : []),
+  {
+    key: "unit-price",
+    cssVar: "--qct-col-unit-price-w",
+    default: 130,
+    min: 96,
+    max: 220,
+  },
+  {
+    key: "total",
+    cssVar: "--qct-col-total-w",
+    default: 140,
+    min: 104,
+    max: 240,
+  },
+  {
+    key: "termin",
+    cssVar: "--qct-col-termin-w",
+    default: 140,
+    min: 96,
+    max: 220,
+  },
+  {
+    key: "select",
+    cssVar: "--qct-col-select-w",
+    default: 136,
+    min: 80,
+    max: 200,
+  },
+];
+
+const ROW_QUOTE_COL_RESIZE_DEFS: DemoQuoteColResizeDef[] = [
+  {
+    key: "firma",
+    cssVar: "--qct-row-col-min-firma",
+    default: 176,
+    min: 100,
+    max: 320,
+  },
+  { key: "qty", cssVar: "--qct-row-col-min-qty", default: 94, min: 68, max: 150 },
+  ...(ENABLE_ALINACAK_MIKTAR_INPUT
+    ? [
+        {
+          key: "siparis",
+          cssVar: "--qct-row-col-min-siparis",
+          default: 112,
+          min: 80,
+          max: 180,
+        } satisfies DemoQuoteColResizeDef,
+      ]
+    : []),
+  {
+    key: "unit-price",
+    cssVar: "--qct-row-col-min-unit",
+    default: 122,
+    min: 88,
+    max: 220,
+  },
+  {
+    key: "total",
+    cssVar: "--qct-row-col-min-total-col",
+    default: 132,
+    min: 96,
+    max: 240,
+  },
+  {
+    key: "termin",
+    cssVar: "--qct-row-col-min-termin-q",
+    default: 112,
+    min: 80,
+    max: 200,
+  },
+  {
+    key: "select",
+    cssVar: "--qct-row-col-min-select",
+    default: 90,
+    min: 64,
+    max: 140,
+  },
+];
+
+function loadDemoColWidthOverrides(): void {
+  demoColWidthOverrides = {};
+  try {
+    const raw = sessionStorage.getItem(DEMO_COL_WIDTH_STORAGE_KEY);
+    if (!raw) return;
+    const parsed = JSON.parse(raw) as unknown;
+    if (!parsed || typeof parsed !== "object") return;
+    for (const [k, v] of Object.entries(parsed as Record<string, unknown>)) {
+      if (typeof v === "number" && Number.isFinite(v)) {
+        demoColWidthOverrides[k] = v;
+      }
+    }
+  } catch {
+    demoColWidthOverrides = {};
+  }
+}
+
+function saveDemoColWidthOverrides(): void {
+  try {
+    sessionStorage.setItem(
+      DEMO_COL_WIDTH_STORAGE_KEY,
+      JSON.stringify(demoColWidthOverrides),
+    );
+  } catch {
+    /* ignore */
+  }
+}
+
+function clampDemoColWidth(w: number, min: number, max: number): number {
+  return Math.max(min, Math.min(max, Math.round(w)));
+}
+
+function getStoredDemoColWidth(
+  storageKey: string,
+  defaultPx: number,
+  minPx: number,
+  maxPx: number,
+): number {
+  const o = demoColWidthOverrides[storageKey];
+  if (o == null || !Number.isFinite(o)) return defaultPx;
+  return clampDemoColWidth(o, minPx, maxPx);
+}
+
+function setStoredDemoColWidth(
+  storageKey: string,
+  px: number,
+  minPx: number,
+  maxPx: number,
+): void {
+  demoColWidthOverrides[storageKey] = clampDemoColWidth(px, minPx, maxPx);
+  saveDemoColWidthOverrides();
+}
+
+function getMaterialColDefaultWidthPx(def: MaterialColDef): number {
+  if (viewMode === "row") {
+    return ROW_MATERIAL_DEFAULT_WIDTHS[def.stickyIndex] ?? def.widthPx;
+  }
+  return def.widthPx;
+}
+
+function getMaterialColWidthBounds(def: MaterialColDef): {
+  min: number;
+  max: number;
+} {
+  const defW = getMaterialColDefaultWidthPx(def);
+  const max = Math.round(defW * 2.5);
+  if (viewMode === "column") {
+    if (def.id === "unit") {
+      return { min: 52, max };
+    }
+    if (def.id === "requestTermin") {
+      return { min: 108, max };
+    }
+  }
+  return {
+    min: Math.max(28, Math.round(defW * 0.55)),
+    max,
+  };
+}
+
+function getMaterialColWidthPx(def: MaterialColDef): number {
+  const defW = getMaterialColDefaultWidthPx(def);
+  const { min, max } = getMaterialColWidthBounds(def);
+  const scope = viewMode === "row" ? "row" : "column";
+  return getStoredDemoColWidth(`${scope}:mat:${def.id}`, defW, min, max);
+}
+
+function getQuoteColWidthPx(
+  scope: "column" | "row",
+  def: DemoQuoteColResizeDef,
+): number {
+  return getStoredDemoColWidth(
+    `${scope}:quote:${def.key}`,
+    def.default,
+    def.min,
+    def.max,
+  );
+}
+
+function sumColumnQuoteBlockWidthPx(): number {
+  return COLUMN_QUOTE_COL_RESIZE_DEFS.reduce(
+    (sum, def) => sum + getQuoteColWidthPx("column", def),
+    0,
+  );
+}
+
+function syncColumnTableMinWidth(table: HTMLTableElement): void {
+  if (viewMode !== "column") return;
+  let materialSpan = 0;
+  for (const def of MATERIAL_DETAIL_COLUMNS) {
+    if (def.hideable && isMaterialColHidden(def.id)) continue;
+    materialSpan += getMaterialColWidthPx(def);
+  }
+  const supplierCount = getSuppliers().length;
+  const minW = materialSpan + supplierCount * sumColumnQuoteBlockWidthPx();
+  table.style.setProperty("--qct-column-table-min-w", `${minW}px`);
+}
+
+function getRowLayoutColumnWidthsPx(): number[] {
+  const widths: number[] = [];
+  for (const def of MATERIAL_DETAIL_COLUMNS) {
+    if (def.hideable && isMaterialColHidden(def.id)) continue;
+    widths.push(getMaterialColWidthPx(def));
+  }
+  for (const def of ROW_QUOTE_COL_RESIZE_DEFS) {
+    widths.push(getQuoteColWidthPx("row", def));
+  }
+  return widths;
+}
+
+interface DemoColResizeSession {
+  pointerId: number;
+  storageKey: string;
+  startX: number;
+  startWidth: number;
+  min: number;
+  max: number;
+}
+
+let activeDemoColResize: DemoColResizeSession | null = null;
+
+interface DemoThColResizeTarget {
+  storageKey: string;
+  getWidth: () => number;
+  min: number;
+  max: number;
+}
+
+function resolveDemoThColResizeTarget(
+  th: HTMLTableCellElement,
+): DemoThColResizeTarget | null {
+  const raw = th.getAttribute("data-col-resize");
+  if (!raw) return null;
+
+  if (raw.startsWith("mat:")) {
+    const id = raw.slice(4) as MaterialColId;
+    const def = MATERIAL_DETAIL_COLUMNS.find((c) => c.id === id);
+    if (!def || (def.hideable && isMaterialColHidden(def.id))) return null;
+    const { min, max } = getMaterialColWidthBounds(def);
+    const scope = viewMode === "row" ? "row" : "column";
+    return {
+      storageKey: `${scope}:mat:${id}`,
+      getWidth: () => getMaterialColWidthPx(def),
+      min,
+      max,
+    };
+  }
+
+  if (raw.startsWith("col:") && viewMode === "column") {
+    const key = raw.slice(4);
+    const def = COLUMN_QUOTE_COL_RESIZE_DEFS.find((d) => d.key === key);
+    if (!def) return null;
+    return {
+      storageKey: `column:quote:${key}`,
+      getWidth: () => getQuoteColWidthPx("column", def),
+      min: def.min,
+      max: def.max,
+    };
+  }
+
+  if (raw.startsWith("row:") && viewMode === "row") {
+    const key = raw.slice(4);
+    const def = ROW_QUOTE_COL_RESIZE_DEFS.find((d) => d.key === key);
+    if (!def) return null;
+    return {
+      storageKey: `row:quote:${key}`,
+      getWidth: () => getQuoteColWidthPx("row", def),
+      min: def.min,
+      max: def.max,
+    };
+  }
+
+  return null;
+}
+
+function applyDemoColumnWidthRefresh(): void {
+  const table = getQctTableEl();
+  if (!table || viewMode === "card") return;
+  syncMaterialColumnStickyLayout();
+  syncRowColgroup();
+  syncColumnColgroup();
+  requestAnimationFrame(() => {
+    fitAllSiparisInputs(getRoot() ?? undefined);
+  });
+}
+
+function finishDemoColResize(handle: HTMLElement, pointerId: number): void {
+  if (activeDemoColResize?.pointerId === pointerId) {
+    activeDemoColResize = null;
+  }
+  document.body.classList.remove("qct-col-resizing");
+  try {
+    handle.releasePointerCapture(pointerId);
+  } catch {
+    /* ignore */
+  }
+}
+
+function onDemoColResizePointerMove(ev: PointerEvent): void {
+  const session = activeDemoColResize;
+  if (!session || ev.pointerId !== session.pointerId) return;
+  ev.preventDefault();
+  const next = session.startWidth + (ev.clientX - session.startX);
+  setStoredDemoColWidth(session.storageKey, next, session.min, session.max);
+  applyDemoColumnWidthRefresh();
+}
+
+function onDemoColResizePointerEnd(
+  ev: PointerEvent,
+  handle: HTMLElement,
+  endHandler: (e: PointerEvent) => void,
+): void {
+  const session = activeDemoColResize;
+  if (!session || ev.pointerId !== session.pointerId) return;
+  finishDemoColResize(handle, ev.pointerId);
+  handle.removeEventListener("pointermove", onDemoColResizePointerMove);
+  handle.removeEventListener("pointerup", endHandler);
+  handle.removeEventListener("pointercancel", endHandler);
+}
+
+function startDemoColResize(
+  ev: PointerEvent,
+  target: DemoThColResizeTarget,
+  handle: HTMLElement,
+): void {
+  if (ev.button !== 0) return;
+  ev.preventDefault();
+  ev.stopPropagation();
+  activeDemoColResize = {
+    pointerId: ev.pointerId,
+    storageKey: target.storageKey,
+    startX: ev.clientX,
+    startWidth: target.getWidth(),
+    min: target.min,
+    max: target.max,
+  };
+  document.body.classList.add("qct-col-resizing");
+  try {
+    handle.setPointerCapture(ev.pointerId);
+  } catch {
+    /* ignore */
+  }
+  const endHandler = (e: PointerEvent) =>
+    onDemoColResizePointerEnd(e, handle, endHandler);
+  handle.addEventListener("pointermove", onDemoColResizePointerMove);
+  handle.addEventListener("pointerup", endHandler);
+  handle.addEventListener("pointercancel", endHandler);
+}
+
+function setupDemoColumnResizeHandles(): void {
+  const table = getQctTableEl();
+  if (!table || viewMode === "card") return;
+  if (typeof window !== "undefined" && window.innerWidth <= MOBILE_MAX_WIDTH) {
+    return;
+  }
+
+  table
+    .querySelectorAll<HTMLTableCellElement>(
+      ".qct-thead-row-sub th[data-col-resize]",
+    )
+    .forEach((th) => {
+      if (th.classList.contains("qct-material-col-hidden")) return;
+      const target = resolveDemoThColResizeTarget(th);
+      if (!target) return;
+
+      th.classList.add("qct-th--resizable");
+      let handle = th.querySelector<HTMLElement>(".qct-col-resize-handle");
+      if (!handle) {
+        handle = document.createElement("span");
+        handle.className = "qct-col-resize-handle";
+        handle.setAttribute("aria-hidden", "true");
+        handle.title = "Sütun genişliği";
+        th.appendChild(handle);
+        handle.addEventListener("pointerdown", (ev) => {
+          const t = resolveDemoThColResizeTarget(th);
+          if (!t) return;
+          startDemoColResize(ev, t, handle!);
+        });
+      }
+    });
+}
 
 type QctExportWindow = Window & {
   /** Tam Excel URL (öncelikli). Örn. `"/api/export/excel"` veya `https://host/api/export/excel` */
@@ -188,7 +835,9 @@ const QCT_APP_STYLESHEET = "realcss.css";
  */
 function mountQctAppIntoShadow(): void {
   const host = document.getElementById("qctAppHost");
-  const tpl = document.getElementById("qctAppContent") as HTMLTemplateElement | null;
+  const tpl = document.getElementById(
+    "qctAppContent",
+  ) as HTMLTemplateElement | null;
   if (!host || !tpl?.content?.hasChildNodes()) return;
 
   const shadow = host.attachShadow({ mode: "open" });
@@ -235,6 +884,20 @@ function getTeklifGrupNoForExport(): string {
   const v = root?.getAttribute("data-teklif-grup-no");
   if (v != null && v.trim() !== "") return v.trim();
   return "TG-2026-001";
+}
+
+function getDegerlendirmeBelgeNoForExport(): string {
+  const root = getRoot();
+  const v = root?.getAttribute("data-degerlendirme-belge-no");
+  if (v != null && v.trim() !== "") return v.trim();
+  return "TKFD.24062026.0001";
+}
+
+function getKikMaddesiForExport(): string {
+  const root = getRoot();
+  const v = root?.getAttribute("data-kik-maddesi");
+  if (v != null && v.trim() !== "") return v.trim();
+  return "22/z";
 }
 
 function getDocumentDateIsoForExport(): string {
@@ -297,12 +960,84 @@ function persistTeklifGrupNoFromInput(): void {
   root.setAttribute("data-teklif-grup-no", v !== "" ? v : "TG-2026-001");
 }
 
+function syncSessionMetaInputsFromRoot(): void {
+  const root = getRoot();
+  if (!root) return;
+  const belgeEl = qctGetElementById(
+    "qctDegerlendirmeBelgeNoInput",
+  ) as HTMLInputElement | null;
+  const kikEl = qctGetElementById(
+    "qctKikMaddesiInput",
+  ) as HTMLInputElement | null;
+  if (belgeEl) {
+    const v = root.getAttribute("data-degerlendirme-belge-no");
+    belgeEl.value =
+      v != null && v.trim() !== "" ? v.trim() : "TKFD.24062026.0001";
+  }
+  if (kikEl) {
+    const v = root.getAttribute("data-kik-maddesi");
+    kikEl.value = v != null && v.trim() !== "" ? v.trim() : "22/z";
+  }
+}
+
+function persistSessionMetaFromInputs(): void {
+  const root = getRoot();
+  if (!root) return;
+  const belgeEl = qctGetElementById(
+    "qctDegerlendirmeBelgeNoInput",
+  ) as HTMLInputElement | null;
+  const kikEl = qctGetElementById(
+    "qctKikMaddesiInput",
+  ) as HTMLInputElement | null;
+  if (belgeEl) {
+    const v = belgeEl.value.trim();
+    root.setAttribute(
+      "data-degerlendirme-belge-no",
+      v !== "" ? v : "TKFD.24062026.0001",
+    );
+  }
+  if (kikEl) {
+    const v = kikEl.value.trim();
+    root.setAttribute("data-kik-maddesi", v !== "" ? v : "22/z");
+  }
+}
+
+/** Teklif grup no: dar ekranda kısa, geniş görünümde uzun maxlength (maxLength üst sınırı). */
+const TEKLIF_GRUP_NO_MAXLENGTH_CAP = 220;
+const TEKLIF_GRUP_NO_MAXLENGTH_FLOOR = 72;
+
+function teklifGrupNoMaxLengthForInnerWidth(innerWidth: number): number {
+  const scaled = Math.round(52 + innerWidth / 12);
+  return Math.min(
+    TEKLIF_GRUP_NO_MAXLENGTH_CAP,
+    Math.max(TEKLIF_GRUP_NO_MAXLENGTH_FLOOR, scaled),
+  );
+}
+
+function applyTeklifGrupNoViewportMaxlength(el: HTMLInputElement): void {
+  el.maxLength = teklifGrupNoMaxLengthForInnerWidth(window.innerWidth);
+}
+
+let teklifGrupNoResizeTimer: ReturnType<typeof setTimeout> | null = null;
+
+function scheduleTeklifGrupNoViewportMaxlength(el: HTMLInputElement): void {
+  if (teklifGrupNoResizeTimer != null) clearTimeout(teklifGrupNoResizeTimer);
+  teklifGrupNoResizeTimer = window.setTimeout(() => {
+    teklifGrupNoResizeTimer = null;
+    applyTeklifGrupNoViewportMaxlength(el);
+  }, 150);
+}
+
 function initTeklifGrupNoInput(): void {
   const el = qctGetElementById(
     "qctTeklifGrupNoInput",
   ) as HTMLInputElement | null;
   if (!el) return;
   syncTeklifGrupNoInputFromRoot();
+  applyTeklifGrupNoViewportMaxlength(el);
+  window.addEventListener("resize", () =>
+    scheduleTeklifGrupNoViewportMaxlength(el),
+  );
   el.addEventListener("change", () => {
     persistTeklifGrupNoFromInput();
   });
@@ -323,37 +1058,62 @@ function initTeklifGrupNoInput(): void {
   }
 }
 
+function initSessionMetaInputs(): void {
+  const ids = ["qctDegerlendirmeBelgeNoInput", "qctKikMaddesiInput"] as const;
+  syncSessionMetaInputsFromRoot();
+  ids.forEach((id) => {
+    const el = qctGetElementById(id) as HTMLInputElement | null;
+    if (!el) return;
+    el.addEventListener("change", () => {
+      persistSessionMetaFromInputs();
+    });
+    el.addEventListener("blur", () => {
+      persistSessionMetaFromInputs();
+    });
+  });
+}
+
 /** Satır görünümü colgroup genişlikleri — her resize’ta yeniden tahsis edilmez */
 const ROW_COL_WIDTHS_WITH_ALINACAK = [
-  "3%",
-  "14%",
-  "8%",
+  "2.8%",
+  "11.5%",
+  "6.5%",
   "5%",
-  "6%",
-  "8%",
   "5%",
-  "11%",
-  "6%",
-  "6%",
-  "8%",
-  "8%",
-  "7%",
-  "5%",
+  "5.5%",
+  "3.5%",
+  "3.5%",
+  "3.8%",
+  "4.5%",
+  "5.5%",
+  "3.8%",
+  "8.5%",
+  "4.6%",
+  "4.6%",
+  "6.5%",
+  "6.5%",
+  "5.6%",
+  "3.8%",
 ] as const;
 const ROW_COL_WIDTHS_NO_ALINACAK = [
-  "3%",
-  "14%",
-  "8%",
+  "2.8%",
+  "11.5%",
+  "6.5%",
   "5%",
-  "6%",
-  "8%",
   "5%",
-  "16%",
-  "7%",
-  "8%",
-  "8%",
-  "7%",
-  "5%",
+  "5.5%",
+  "3.5%",
+  "3.5%",
+  "3.8%",
+  "4.5%",
+  "5.5%",
+  "3.8%",
+  "12.5%",
+  "5.6%",
+  "6.5%",
+  "6.5%",
+  "5.6%",
+  "3.8%",
 ] as const;
 
 /** Dar ekranda üst panel kapalı; genişte açık (özet satırı CSS ile gizli) */
@@ -404,9 +1164,7 @@ function parseOptionalRateDate(value: unknown): string | undefined {
 
 /** GG.AA.YYYY; `iso` yoksa bugün */
 function formatRateAsOfDateLabel(iso?: string): string {
-  const d = iso
-    ? new Date(iso + "T12:00:00")
-    : new Date();
+  const d = iso ? new Date(iso + "T12:00:00") : new Date();
   if (Number.isNaN(d.getTime())) return "";
   return d.toLocaleDateString("tr-TR", {
     day: "2-digit",
@@ -605,7 +1363,9 @@ interface Quote {
   quoteTerminDate?: string;
   /** PDF / Excel cari kodu */
   cariKodu?: string;
-  /** PDF “Teklif No” sütunu */
+  /** Tablo / export — API `TeklifNo` */
+  teklifNo: string;
+  /** Eski PDF alanı; tabloda kullanılmaz */
   teklifTalepNo?: string;
   /** Firmaya uygulanan iskonto yüzdesi; export (PDF/Word/Excel özet) */
   iskontoOrani?: number;
@@ -632,6 +1392,12 @@ interface Item {
   model?: string;
   /** Örn. 22/a … 22/d — ham metin */
   kikArticle?: string;
+  /** PDF malzeme kartı gerekçesi */
+  justification?: string;
+  /** Malzeme teknik tanım */
+  technicalDesc?: string;
+  /** Tahmini fiyat — onay belgesi yaklaşık maliyet */
+  estimatedPrice?: number;
 }
 
 /** CSP / API’den gelen ham teklif satırı — miktar alanları her zaman virgüllü string */
@@ -643,6 +1409,7 @@ interface PurchasingQuoteRaw {
   total: number;
   quoteTerminDate?: string;
   cariKodu?: string;
+  teklifNo?: string;
   teklifTalepNo?: string;
   /** Ham API alanı: sayı veya "5,5" gibi string */
   iskontoOrani?: number | string;
@@ -711,6 +1478,7 @@ function normalizePurchasingItem(raw: PurchasingItemRaw): Item {
         total: q.total,
         quoteTerminDate: q.quoteTerminDate,
         cariKodu: q.cariKodu,
+        teklifNo: String(q.teklifNo ?? "").trim(),
         teklifTalepNo: q.teklifTalepNo,
         ...(io !== undefined ? { iskontoOrani: io } : {}),
       };
@@ -833,8 +1601,8 @@ const purchasingItemsRaw: PurchasingItemRaw[] = [
     itemType: "Donanım",
     mainGroup: "Bilgisayar",
     subGroup: "Dizüstü",
-    brand: "—",
-    model: "i7 / 16GB / 512GB",
+    brand: "Dell",
+    model: "Latitude 5540",
     kikArticle: "22/b",
     requestNumbers: "TAL-2026-IT-HW-LAP-001",
     quotes: [
@@ -857,15 +1625,6 @@ const purchasingItemsRaw: PurchasingItemRaw[] = [
         iskontoOrani: 3,
       },
       {
-        supplierId: 3,
-        supplierName: "Lumiona Bilişim Sistemleri A.Ş.",
-        teklifMiktari: "1,00",
-        unitPrice: 29000.25,
-        total: 29000.25,
-        quoteTerminDate: "2026-04-22",
-        iskontoOrani: 4,
-      },
-      {
         supplierId: 4,
         supplierName: "Vektora Bilişim A.Ş.",
         teklifMiktari: "2,00",
@@ -886,8 +1645,8 @@ const purchasingItemsRaw: PurchasingItemRaw[] = [
     itemType: "Yazılım",
     mainGroup: "Ofis uygulamaları",
     subGroup: "Lisans",
-    brand: "—",
-    model: "Yıllık kullanıcı",
+    brand: "Microsoft",
+    model: "365 E3",
     kikArticle: "22/a",
     quotes: [
       {
@@ -917,15 +1676,6 @@ const purchasingItemsRaw: PurchasingItemRaw[] = [
         quoteTerminDate: "2026-05-07",
         iskontoOrani: 4,
       },
-      {
-        supplierId: 4,
-        supplierName: "Vektora Bilişim A.Ş.",
-        teklifMiktari: "5,00",
-        unitPrice: 2350.0,
-        total: 11750.0,
-        quoteTerminDate: "2026-05-06",
-        iskontoOrani: 5,
-      },
     ],
   },
   {
@@ -944,15 +1694,6 @@ const purchasingItemsRaw: PurchasingItemRaw[] = [
     kikArticle: "22/c",
     quotes: [
       {
-        supplierId: 1,
-        supplierName: "Alpheron Teknoloji Ltd. Şti.",
-        teklifMiktari: "1,00",
-        unitPrice: 20000.5,
-        total: 20000.5,
-        quoteTerminDate: "2026-04-30",
-        iskontoOrani: 2,
-      },
-      {
         supplierId: 2,
         supplierName: "Metras Yazılım A.Ş.",
         teklifMiktari: "1,00",
@@ -960,15 +1701,6 @@ const purchasingItemsRaw: PurchasingItemRaw[] = [
         total: 17500.25,
         quoteTerminDate: "2026-04-25",
         iskontoOrani: 3,
-      },
-      {
-        supplierId: 3,
-        supplierName: "Lumiona Bilişim Sistemleri A.Ş.",
-        teklifMiktari: "1,00",
-        unitPrice: 18500.75,
-        total: 18500.75,
-        quoteTerminDate: "2026-05-12",
-        iskontoOrani: 4,
       },
       {
         supplierId: 4,
@@ -992,8 +1724,8 @@ const purchasingItemsRaw: PurchasingItemRaw[] = [
     itemType: "Malzeme",
     mainGroup: "Metal",
     subGroup: "Levha",
-    brand: "AISI 304",
-    model: "Lazer kesim",
+    brand: "Outokumpu",
+    model: "304-2mm",
     kikArticle: "22/d",
     quotes: [
       {
@@ -1006,15 +1738,6 @@ const purchasingItemsRaw: PurchasingItemRaw[] = [
         iskontoOrani: 2,
       },
       {
-        supplierId: 2,
-        supplierName: "Metras Yazılım A.Ş.",
-        teklifMiktari: "12,50",
-        unitPrice: 192.25,
-        total: 2403.125,
-        quoteTerminDate: "2026-06-05",
-        iskontoOrani: 3,
-      },
-      {
         supplierId: 3,
         supplierName: "Lumiona Bilişim Sistemleri A.Ş.",
         teklifMiktari: "13,65",
@@ -1022,15 +1745,6 @@ const purchasingItemsRaw: PurchasingItemRaw[] = [
         total: 2566.2,
         quoteTerminDate: "2026-06-15",
         iskontoOrani: 4,
-      },
-      {
-        supplierId: 4,
-        supplierName: "Vektora Bilişim A.Ş.",
-        teklifMiktari: "10,00",
-        unitPrice: 205.75,
-        total: 2057.5,
-        quoteTerminDate: "2026-06-08",
-        iskontoOrani: 5,
       },
     ],
   },
@@ -1045,8 +1759,8 @@ const purchasingItemsRaw: PurchasingItemRaw[] = [
     itemType: "Mobilya",
     mainGroup: "Ofis",
     subGroup: "Koltuk",
-    brand: "—",
-    model: "Mesh sırt",
+    brand: "Steelcase",
+    model: "Leap V2",
     kikArticle: "22/a",
     quotes: [
       {
@@ -1066,15 +1780,6 @@ const purchasingItemsRaw: PurchasingItemRaw[] = [
         total: 33444.0,
         quoteTerminDate: "2026-05-19",
         iskontoOrani: 3,
-      },
-      {
-        supplierId: 3,
-        supplierName: "Lumiona Bilişim Sistemleri A.Ş.",
-        teklifMiktari: "8,00",
-        unitPrice: 4399.25,
-        total: 35194.0,
-        quoteTerminDate: "2026-05-22",
-        iskontoOrani: 4,
       },
       {
         supplierId: 4,
@@ -1098,8 +1803,8 @@ const purchasingItemsRaw: PurchasingItemRaw[] = [
     itemType: "Donanım",
     mainGroup: "Görüntü",
     subGroup: "Monitör",
-    brand: "—",
-    model: '27" QHD',
+    brand: "LG",
+    model: "27QP850-W",
     kikArticle: "22/b",
     quotes: [
       {
@@ -1129,15 +1834,6 @@ const purchasingItemsRaw: PurchasingItemRaw[] = [
         quoteTerminDate: "2026-05-14",
         iskontoOrani: 4,
       },
-      {
-        supplierId: 4,
-        supplierName: "Vektora Bilişim A.Ş.",
-        teklifMiktari: "6,00",
-        unitPrice: 8888.0,
-        total: 53328.0,
-        quoteTerminDate: "2026-05-13",
-        iskontoOrani: 5,
-      },
     ],
   },
   {
@@ -1151,19 +1847,10 @@ const purchasingItemsRaw: PurchasingItemRaw[] = [
     itemType: "Donanım",
     mainGroup: "Ağ",
     subGroup: "Kablolama",
-    brand: "—",
-    model: "Cat6 UTP 305 m",
+    brand: "CommScope",
+    model: "CAT6-305-LSZH",
     kikArticle: "22/c",
     quotes: [
-      {
-        supplierId: 1,
-        supplierName: "Alpheron Teknoloji Ltd. Şti.",
-        teklifMiktari: "4,00",
-        unitPrice: 3850.0,
-        total: 15400.0,
-        quoteTerminDate: "2026-05-23",
-        iskontoOrani: 2,
-      },
       {
         supplierId: 2,
         supplierName: "Metras Yazılım A.Ş.",
@@ -1204,8 +1891,8 @@ const purchasingItemsRaw: PurchasingItemRaw[] = [
     itemType: "Sarf",
     mainGroup: "Yazıcı",
     subGroup: "Toner",
-    brand: "—",
-    model: "HC siyah",
+    brand: "HP",
+    model: "CF410X",
     kikArticle: "22/d",
     quotes: [
       {
@@ -1216,24 +1903,6 @@ const purchasingItemsRaw: PurchasingItemRaw[] = [
         total: 14166.0,
         quoteTerminDate: "2026-05-06",
         iskontoOrani: 2,
-      },
-      {
-        supplierId: 2,
-        supplierName: "Metras Yazılım A.Ş.",
-        teklifMiktari: "15,00",
-        unitPrice: 1155.25,
-        total: 17328.75,
-        quoteTerminDate: "2026-05-07",
-        iskontoOrani: 3,
-      },
-      {
-        supplierId: 3,
-        supplierName: "Lumiona Bilişim Sistemleri A.Ş.",
-        teklifMiktari: "12,00",
-        unitPrice: 1225.0,
-        total: 14700.0,
-        quoteTerminDate: "2026-05-09",
-        iskontoOrani: 4,
       },
       {
         supplierId: 4,
@@ -1257,8 +1926,8 @@ const purchasingItemsRaw: PurchasingItemRaw[] = [
     itemType: "Donanım",
     mainGroup: "Veri merkezi",
     subGroup: "Kabin",
-    brand: "—",
-    model: "Sıcak koridor",
+    brand: "APC",
+    model: "HotAisle-HAC42",
     kikArticle: "22/a",
     quotes: [
       {
@@ -1269,15 +1938,6 @@ const purchasingItemsRaw: PurchasingItemRaw[] = [
         total: 85500.0,
         quoteTerminDate: "2026-05-28",
         iskontoOrani: 2,
-      },
-      {
-        supplierId: 2,
-        supplierName: "Metras Yazılım A.Ş.",
-        teklifMiktari: "2,00",
-        unitPrice: 27250.5,
-        total: 54501.0,
-        quoteTerminDate: "2026-05-30",
-        iskontoOrani: 3,
       },
       {
         supplierId: 3,
@@ -1301,7 +1961,15 @@ const purchasingItemsRaw: PurchasingItemRaw[] = [
   },
 ];
 
-const items: Item[] = purchasingItemsRaw.map(normalizePurchasingItem);
+const items: Item[] = purchasingItemsRaw.map((raw) => {
+  const item = normalizePurchasingItem(raw);
+  for (const q of item.quotes) {
+    if (!q.teklifNo.trim()) {
+      q.teklifNo = `TKF-${item.id}-${q.supplierId}`;
+    }
+  }
+  return item;
+});
 
 /** Tedarikçi listesi sabit veriyle bir kez hesaplanır (render başına tekrar Map yok) */
 const SUPPLIERS_LIST: { id: number; name: string }[] = (() => {
@@ -1483,17 +2151,254 @@ function unitPriceSumForSupplier(supplierId: number): number {
   return sum;
 }
 
+/** GENEL yöntem: tüm kalemlere teklif veren firma için alt toplam (quote.total toplamı) */
+function supplierSubtotalIfComplete(supplierId: number): number | null {
+  let sum = 0;
+  for (const item of items) {
+    if (!item.quotes.length) continue;
+    const quote = item.quotes.find((q) => q.supplierId === supplierId);
+    if (!quote) return null;
+    sum += quote.total;
+  }
+  return sum;
+}
+
+function getBestSupplierIdBySubtotal(): number | null {
+  let bestId: number | null = null;
+  let bestSum = Infinity;
+  for (const s of getSuppliers()) {
+    const sub = supplierSubtotalIfComplete(s.id);
+    if (sub === null) continue;
+    if (sub < bestSum) {
+      bestSum = sub;
+      bestId = s.id;
+    }
+  }
+  return bestId;
+}
+
+function getSupplierName(supplierId: number): string {
+  return (
+    getSuppliers().find((s) => s.id === supplierId)?.name ?? String(supplierId)
+  );
+}
+
+function supplierIdsEqualSets(a: number[], b: number[]): boolean {
+  if (a.length !== b.length) return false;
+  const sa = [...a].sort((x, y) => x - y);
+  const sb = [...b].sort((x, y) => x - y);
+  return sa.every((v, i) => v === sb[i]);
+}
+
+/** KISMI: en düşük birim fiyatlı tüm firmalar. GENEL: en düşük alt toplamlı firma. */
+function getExpectedSelectionForItem(item: Item): number[] {
+  if (getSatinAlmaYontemi() === "GENEL") {
+    const bestId = getBestSupplierIdBySubtotal();
+    if (bestId == null) return [];
+    return item.quotes.some((q) => q.supplierId === bestId) ? [bestId] : [];
+  }
+  return getMinPriceSupplierIds(item);
+}
+
+/**
+ * KISMI tek firma: seçilen firma en düşük fiyatlılar arasındaysa optimal.
+ * KISMI çok firma / GENEL: seçim kümesi beklenen küme ile aynı olmalı.
+ */
+function isItemSelectionOptimal(item: Item, ids: number[]): boolean {
+  const expected = getExpectedSelectionForItem(item);
+  if (!expected.length || !ids.length) return false;
+
+  if (getSatinAlmaYontemi() === "GENEL") {
+    return supplierIdsEqualSets(ids, expected);
+  }
+
+  if (ENABLE_MULTI_SUPPLIER_SELECTION && ENABLE_ALINACAK_MIKTAR_INPUT) {
+    return supplierIdsEqualSets(ids, expected);
+  }
+
+  return ids.length === 1 && expected.includes(ids[0]!);
+}
+
+/** KISMI: yalnızca tek bir en düşük fiyat varsa o firma; beraberlikte null */
+function getUniqueMinPriceSupplierId(item: Item): number | null {
+  const minIds = getMinPriceSupplierIds(item);
+  return minIds.length === 1 ? minIds[0]! : null;
+}
+
+interface OptimalSelectionValidationResult {
+  isOptimal: boolean;
+  issues: string[];
+  mode: SatinAlmaYontemi;
+  bestSupplierId: number | null;
+}
+
+function validateOptimalSelection(): OptimalSelectionValidationResult {
+  const mode = getSatinAlmaYontemi();
+  const issues: string[] = [];
+  const bestSupplierId =
+    mode === "GENEL" ? getBestSupplierIdBySubtotal() : null;
+
+  if (mode === "GENEL") {
+    if (bestSupplierId == null) {
+      issues.push(
+        "Genel satın alma: tüm kalemlere teklif veren firma bulunamadı.",
+      );
+    } else {
+      const selectedSuppliers = new Set<number>();
+      for (const item of items) {
+        if (!item.quotes.length) continue;
+        const ids = getSelectedSupplierIds(item.id);
+        if (!ids.length) continue;
+        ids.forEach((id) => selectedSuppliers.add(id));
+        if (!isItemSelectionOptimal(item, ids)) {
+          issues.push(
+            `${item.code}: ${getSupplierName(bestSupplierId)} seçilmeli (genel alım — en düşük alt toplam).`,
+          );
+        }
+      }
+      if (selectedSuppliers.size > 1) {
+        issues.push(
+          "Genel satın almada tüm kalemler aynı firmadan seçilmelidir.",
+        );
+      }
+    }
+  } else {
+    for (const item of items) {
+      if (!item.quotes.length) continue;
+      const ids = getSelectedSupplierIds(item.id);
+      if (!ids.length) continue;
+      if (!isItemSelectionOptimal(item, ids)) {
+        issues.push(
+          `${item.code}: en düşük birim fiyatlı teklif(ler) seçilmeli (kısmi alım).`,
+        );
+      }
+    }
+  }
+
+  return {
+    isOptimal: issues.length === 0,
+    issues,
+    mode,
+    bestSupplierId,
+  };
+}
+
+/** Tek kalem için optimal seçim uyarı metni; seçim yok veya optimal ise `null`. */
+function getOptimalIssueForItem(item: Item): string | null {
+  if (!item.quotes.length) return null;
+  const ids = getSelectedSupplierIds(item.id);
+  if (!ids.length) return null;
+
+  if (isItemSelectionOptimal(item, ids)) {
+    return null;
+  }
+
+  const mode = getSatinAlmaYontemi();
+  if (mode === "GENEL") {
+    const bestId = getBestSupplierIdBySubtotal();
+    if (bestId == null) {
+      return `${item.code}: genel alımda tüm kalemlere teklif veren firma bulunamadı.`;
+    }
+    return `${item.code}: ${getSupplierName(bestId)} seçilmeli (genel alım — en düşük alt toplam).`;
+  }
+
+  return `${item.code}: en düşük birim fiyatlı teklif(ler) seçilmeli (kısmi alım).`;
+}
+
+function warnIfItemSelectionNotOptimal(itemId: number): void {
+  if (isReadOnly()) return;
+  const item = items.find((i) => i.id === itemId);
+  if (!item) return;
+  const issue = getOptimalIssueForItem(item);
+  if (!issue) return;
+  const modeLabel = getSatinAlmaYontemi() === "GENEL" ? "Genel" : "Kısmi";
+  alert(`${modeLabel} satın alma yöntemine göre:\n\n${issue}`);
+}
+
+/**
+ * KISMI: tek en düşük fiyat → seç; aynı fiyatta birden fazla firma → seçimsiz.
+ * GENEL: en düşük alt toplamlı firma, teklif verdiği her kalemde seçilir.
+ */
+function applyOptimalSelectionBySatinAlmaYontemi(): void {
+  selectedSupplierIdsByItem = {};
+  siparisQtyByQuote = {};
+
+  if (getSatinAlmaYontemi() === "GENEL") {
+    const bestId = getBestSupplierIdBySubtotal();
+    if (bestId != null) {
+      for (const item of items) {
+        if (!item.quotes.length) continue;
+        const quote = item.quotes.find((q) => q.supplierId === bestId);
+        if (!quote) continue;
+        selectedSupplierIdsByItem[item.id] = [bestId];
+        initSiparisQtyForSelectedQuote(item, quote);
+        applySiparisClampsForItem(item.id);
+      }
+    }
+    return;
+  }
+
+  for (const item of items) {
+    const supplierId = getUniqueMinPriceSupplierId(item);
+    if (supplierId == null) continue;
+    selectedSupplierIdsByItem[item.id] = [supplierId];
+    const quote = item.quotes.find((q) => q.supplierId === supplierId);
+    if (quote) {
+      initSiparisQtyForSelectedQuote(item, quote);
+      applySiparisClampsForItem(item.id);
+    }
+  }
+}
+
 function formatDateDisplay(iso?: string): string {
   if (!iso) return "-";
-  const d = new Date(iso + "T12:00:00");
+  const s = String(iso).trim();
+  const trMatch = s.match(
+    /^(\d{1,2})\.(\d{1,2})\.(\d{4})(?:\s+(\d{1,2}):(\d{2})(?::(\d{2}))?)?$/,
+  );
+  if (trMatch) {
+    const dd = trMatch[1].padStart(2, "0");
+    const mm = trMatch[2].padStart(2, "0");
+    const yyyy = trMatch[3];
+    if (trMatch[4] != null) {
+      return `${dd}.${mm}.${yyyy} ${trMatch[4].padStart(2, "0")}:${trMatch[5]}`;
+    }
+    return `${dd}.${mm}.${yyyy}`;
+  }
+
+  const hasClock =
+    (s.includes("T") && /T\d{1,2}:\d{2}/.test(s)) || /\d{1,2}:\d{2}/.test(s);
+  const d = new Date(s.includes("T") ? s : `${s}T12:00:00`);
   if (Number.isNaN(d.getTime())) return iso;
-  return d.toLocaleDateString("tr-TR");
+  const tz = "Europe/Istanbul";
+  if (hasClock) {
+    return d
+      .toLocaleString("tr-TR", {
+        timeZone: tz,
+        day: "2-digit",
+        month: "2-digit",
+        year: "numeric",
+        hour: "2-digit",
+        minute: "2-digit",
+        hour12: false,
+      })
+      .replace(",", "");
+  }
+  return d.toLocaleDateString("tr-TR", { timeZone: tz });
 }
 
 function formatKdvDisplay(v?: string | number): string {
   if (v === undefined || v === null || v === "") return "-";
-  if (typeof v === "number") return `%${v}`;
-  return String(v);
+  if (typeof v === "number") {
+    return Number.isInteger(v) ? String(v) : String(v).replace(".", ",");
+  }
+  const t = String(v)
+    .trim()
+    .replace(/^%+/, "")
+    .replace(/%+$/, "")
+    .trim();
+  if (/^\d+([.,]\d+)?$/.test(t)) return t.replace(",", ".");
+  return t;
 }
 
 /** PDF/Word `DisplayMetaField` ile aynı: boş veya yalnızca boşluk → "—" */
@@ -1502,8 +2407,17 @@ function displayMetaField(value?: string | null): string {
   return s === "" ? "—" : s;
 }
 
+/** Kart görünümü etiketleri: ikinci kelimenin ilk harfi büyük (Ana grup → Ana Grup) */
+function cardViewLabel(label: string): string {
+  const parts = label.trim().split(/\s+/);
+  if (parts.length < 2) return label;
+  const second = parts[1]!;
+  parts[1] = second.charAt(0).toLocaleUpperCase("tr-TR") + second.slice(1);
+  return parts.join(" ");
+}
+
 function cardItemMetaExtraRow(label: string, value?: string | null): string {
-  return `<div class="qct-item-card__meta-row"><dt>${escapeHtml(label)}</dt><dd>${escapeHtml(displayMetaField(value))}</dd></div>`;
+  return `<div class="qct-item-card__meta-row"><dt>${escapeHtml(cardViewLabel(label))}</dt><dd>${escapeHtml(displayMetaField(value))}</dd></div>`;
 }
 
 // Fiyat dönüştürme
@@ -1532,9 +2446,7 @@ function getSiparisItem(inp: HTMLInputElement): Item | undefined {
 }
 
 function isSiparisInputInRowTableView(inp: HTMLInputElement): boolean {
-  return (
-    inp.closest('table.qct-table[data-table-view="row"]') != null
-  );
+  return inp.closest('table.qct-table[data-table-view="row"]') != null;
 }
 
 /** Alınacak alanında metin taşmasını önler (font küçültür). Satır görünümünde uygulanmaz — sütun daralınca font küçülmesi istenmez. */
@@ -1568,12 +2480,15 @@ function siparisInputHtml(item: Item, quote: Quote): string {
   if (!isQuoteSelected(item.id, quote.supplierId)) {
     return `<input type="text" class="qct-siparis-input qct-siparis-input--idle" value="—" disabled tabindex="-1" title="Bu kalemi bu firmadan almak için satırı seçin" />`;
   }
+  const eff = getEffectiveSiparisQty(item, quote);
+  const val = escapeHtml(formatQtyForItem(item, eff));
+  if (isReadOnly()) {
+    return `<input type="text" class="qct-siparis-input qct-siparis-input--readonly" value="${val}" disabled readonly tabindex="-1" title="Salt okunur mod" />`;
+  }
   const maxCap = maxAlinacakForQuote(item, quote);
   const minQ = minSiparisForQuote(quote);
-  const eff = getEffectiveSiparisQty(item, quote);
   const maxAttr = Number.isFinite(maxCap) ? String(maxCap) : "0";
   const minAttr = Number.isFinite(minQ) ? String(minQ) : "0";
-  const val = escapeHtml(formatQtyForItem(item, eff));
   const im = itemQuantityHasFractionalPart(item) ? "decimal" : "numeric";
   const titleHint = itemQuantityHasFractionalPart(item)
     ? `Alınacak miktar (${minAttr}–${maxAttr}, teklif miktarını aşamaz)`
@@ -1606,6 +2521,7 @@ function refreshQuoteTotalsUi(itemId: number, supplierId: number): void {
 }
 
 function onSiparisInput(inp: HTMLInputElement): void {
+  if (isReadOnly()) return;
   const itemId = Number(inp.getAttribute("data-item-id"));
   const supplierId = Number(inp.getAttribute("data-supplier-id"));
   const item = items.find((i) => i.id === itemId);
@@ -1631,6 +2547,7 @@ function onSiparisInput(inp: HTMLInputElement): void {
 }
 
 function onSiparisBlur(inp: HTMLInputElement): void {
+  if (isReadOnly()) return;
   const itemId = Number(inp.getAttribute("data-item-id"));
   const supplierId = Number(inp.getAttribute("data-supplier-id"));
   const item = items.find((i) => i.id === itemId);
@@ -1798,8 +2715,32 @@ function getPriceColorClass(item: Item, supplierId: number): string {
   return "";
 }
 
+function getMinPriceSupplierIds(item: Item): number[] {
+  if (!item.quotes.length) return [];
+  const minUnitPrice = Math.min(...item.quotes.map((q) => q.unitPrice));
+  return item.quotes
+    .filter((q) => q.unitPrice === minUnitPrice)
+    .map((q) => q.supplierId);
+}
+
+function initSiparisQtyForSelectedQuote(item: Item, quote: Quote): void {
+  if (!ENABLE_ALINACAK_MIKTAR_INPUT) return;
+  if (!isQuoteSelected(item.id, quote.supplierId)) return;
+  const k = siparisQuoteKey(item.id, quote.supplierId);
+  if (siparisQtyByQuote[k] !== undefined) return;
+  const minQ = minSiparisForQuote(quote);
+  const maxQ = maxAlinacakForQuote(item, quote);
+  siparisQtyByQuote[k] = normalizeSiparisQtyClamped(
+    item,
+    quote.teklifMiktari,
+    minQ,
+    maxQ,
+  );
+}
+
 // Tedarikçi seçimi (aynı ✓’e tekrar tıklanınca seçim kalkar; çoklu modda birden fazla ✓)
 function selectItem(itemId: number, supplierId: number): void {
+  if (isReadOnly()) return;
   const item = items.find((i) => i.id === itemId);
   const quote = item?.quotes.find((q) => q.supplierId === supplierId);
   let ids = [...getSelectedSupplierIds(itemId)];
@@ -1864,6 +2805,7 @@ function selectItem(itemId: number, supplierId: number): void {
   }
   renderTable();
   updateSelectedTotal();
+  warnIfItemSelectionNotOptimal(itemId);
 }
 
 function findQuoteBySupplierId(
@@ -1980,6 +2922,365 @@ function readColumnStickyPreference(): boolean {
   return true;
 }
 
+function readHiddenMaterialCols(): Set<MaterialColId> {
+  try {
+    const raw = sessionStorage.getItem(MATERIAL_COL_HIDDEN_STORAGE_KEY);
+    if (!raw) return new Set(DEFAULT_HIDDEN_MATERIAL_COLS);
+    const parsed = JSON.parse(raw) as unknown;
+    if (!Array.isArray(parsed)) return new Set(DEFAULT_HIDDEN_MATERIAL_COLS);
+    const hideable = new Set(
+      MATERIAL_DETAIL_COLUMNS.filter((c) => c.hideable).map((c) => c.id),
+    );
+    return new Set(
+      parsed.filter(
+        (id): id is MaterialColId =>
+          typeof id === "string" && hideable.has(id as MaterialColId),
+      ),
+    );
+  } catch {
+    return new Set(DEFAULT_HIDDEN_MATERIAL_COLS);
+  }
+}
+
+function isMaterialColHidden(colId: MaterialColId): boolean {
+  return hiddenMaterialCols.has(colId);
+}
+
+function visibleMaterialColCount(): number {
+  return MATERIAL_DETAIL_COLUMNS.filter(
+    (c) => !c.hideable || !isMaterialColHidden(c.id),
+  ).length;
+}
+
+function isItemFilterActive(): boolean {
+  return itemFilter.search.trim() !== "";
+}
+
+function itemFilterSearchHaystack(item: Item): string {
+  const parts = [
+    item.material,
+    item.code,
+    item.brand,
+    item.model,
+    item.mainGroup,
+    item.subGroup,
+    item.itemType,
+    item.requestNumbers,
+    ...(item.requestNumbersList ?? []),
+  ];
+  return parts
+    .map((p) => String(p ?? "").trim())
+    .filter(Boolean)
+    .join(" ")
+    .toLocaleLowerCase("tr-TR");
+}
+
+function matchesItemFilter(item: Item): boolean {
+  const q = itemFilter.search.trim().toLocaleLowerCase("tr-TR");
+  if (!q) return true;
+  return itemFilterSearchHaystack(item).includes(q);
+}
+
+function getDisplayItems(): Item[] {
+  if (!isItemFilterActive()) return items;
+  return items.filter(matchesItemFilter);
+}
+
+function syncFilterBarUi(): void {
+  const searchEl = qctGetElementById(
+    "qctFilterSearch",
+  ) as HTMLInputElement | null;
+  const bar = qctGetElementById("qctFilterBar");
+
+  if (searchEl && document.activeElement !== searchEl) {
+    searchEl.value = itemFilter.search;
+  }
+
+  bar?.classList.toggle("qct-filter-bar--active", isItemFilterActive());
+}
+
+function applyItemFilterUpdate(rerender = true): void {
+  syncFilterBarUi();
+  if (rerender) renderTable();
+}
+
+function clearItemFilter(): void {
+  itemFilter = { ...DEFAULT_ITEM_FILTER };
+  applyItemFilterUpdate();
+}
+
+function attachFilterBarListeners(): void {
+  const searchEl = qctGetElementById(
+    "qctFilterSearch",
+  ) as HTMLInputElement | null;
+  if (!searchEl) return;
+
+  searchEl.addEventListener("input", () => {
+    itemFilter.search = searchEl.value;
+    if (itemFilterSearchDebounce) clearTimeout(itemFilterSearchDebounce);
+    itemFilterSearchDebounce = setTimeout(() => {
+      itemFilterSearchDebounce = null;
+      applyItemFilterUpdate();
+    }, 200);
+  });
+
+  searchEl.addEventListener("keydown", (ev) => {
+    if (ev.key === "Escape") {
+      ev.preventDefault();
+      itemFilter.search = "";
+      searchEl.value = "";
+      applyItemFilterUpdate();
+    }
+  });
+}
+
+function buildRowColgroupWidthPercents(): string[] {
+  const widths = getRowLayoutColumnWidthsPx();
+  const total = widths.reduce((sum, w) => sum + w, 0) || 1;
+  return widths.map((w) => `${(w / total) * 100}%`);
+}
+
+function materialColVisibilityPanel(): string {
+  const checks = MATERIAL_DETAIL_COLUMNS.filter((c) => c.hideable)
+    .map((c) => {
+      const checked = !isMaterialColHidden(c.id) ? " checked" : "";
+      return `<label class="qct-context-menu-check"><input type="checkbox" data-action="set-material-col-visible" data-material-col="${c.id}"${checked} /><span>${escapeHtml(c.label)}</span></label>`;
+    })
+    .join("");
+  return `<div class="qct-context-menu-section"><div class="qct-context-menu-section-title">Kolon göster/gizle</div>${checks}</div>`;
+}
+
+function setMaterialColVisibility(
+  colId: MaterialColId,
+  visible: boolean,
+): void {
+  const def = MATERIAL_DETAIL_COLUMNS.find((c) => c.id === colId);
+  if (!def?.hideable) return;
+  const shouldHide = !visible;
+  if (shouldHide === hiddenMaterialCols.has(colId)) return;
+  if (shouldHide) hiddenMaterialCols.add(colId);
+  else hiddenMaterialCols.delete(colId);
+  try {
+    sessionStorage.setItem(
+      MATERIAL_COL_HIDDEN_STORAGE_KEY,
+      JSON.stringify([...hiddenMaterialCols]),
+    );
+  } catch {
+    /* ignore */
+  }
+  renderHeader();
+  renderTable();
+  refreshMaterialColContextMenu();
+  contextMenuSuppressCloseUntil = Date.now() + 300;
+}
+
+function refreshMaterialColContextMenu(): void {
+  if (!contextMenuTarget) return;
+  if (
+    contextMenuTarget.zone !== "sticky" &&
+    contextMenuTarget.zone !== "materialCol"
+  ) {
+    return;
+  }
+  const menu = qctGetElementById("qctContextMenu");
+  if (!menu || menu.classList.contains("qct-hidden")) return;
+  const left = menu.style.left;
+  const top = menu.style.top;
+  menu.innerHTML = buildContextMenuHtml(contextMenuTarget);
+  menu.style.left = left;
+  menu.style.top = top;
+}
+
+function buildContextMenuHtml(
+  target: NonNullable<typeof contextMenuTarget>,
+): string {
+  if (target.zone === "sticky") {
+    const label = columnStickyEnabled
+      ? "Malzeme sütunlarını kaydır"
+      : "Malzeme sütunlarını sabitle";
+    return (
+      `<button type="button" class="qct-context-menu-item" data-action="toggle-column-sticky">${escapeHtml(label)}</button>` +
+      materialColVisibilityPanel()
+    );
+  }
+
+  if (target.zone === "materialCol") {
+    const def = MATERIAL_DETAIL_COLUMNS.find((c) => c.id === target.colId);
+    let html = "";
+    if (def?.hideable) {
+      html = `<button type="button" class="qct-context-menu-item" data-action="hide-material-col" data-material-col="${target.colId}">${escapeHtml(def.label)} sütununu gizle</button>`;
+    }
+    return html + materialColVisibilityPanel();
+  }
+
+  if (target.zone === "item") {
+    return `
+      <button type="button" class="qct-context-menu-item" data-action="open-malzeme-card">Malzeme Kartını görüntüle</button>
+      <button type="button" class="qct-context-menu-item" data-action="open-talep-form">Talep(ler)i görüntüle</button>
+    `;
+  }
+
+  return `
+    <button type="button" class="qct-context-menu-item" data-action="open-teklif-form">Teklif formunu görüntüle</button>
+    <button type="button" class="qct-context-menu-item" data-action="open-cari-card">Cari kartını görüntüle</button>
+  `;
+}
+
+function materialColCellHtml(item: Item, colId: MaterialColId): string {
+  switch (colId) {
+    case "idx":
+      return "";
+    case "material":
+      return escapeHtml(item.material);
+    case "code":
+      return escapeHtml(item.code);
+    case "itemType":
+      return escapeHtml(displayMetaField(item.itemType));
+    case "brand":
+      return escapeHtml(displayMetaField(item.brand));
+    case "model":
+      return escapeHtml(displayMetaField(item.model));
+    case "mainGroup":
+      return escapeHtml(displayMetaField(item.mainGroup));
+    case "subGroup":
+      return escapeHtml(displayMetaField(item.subGroup));
+    case "quantity":
+      return formatQtyForItem(item, item.quantity);
+    case "unit":
+      return escapeHtml(item.unit);
+    case "requestTermin":
+      return escapeHtml(formatDateDisplay(item.requestTerminDate));
+    case "vat":
+      return escapeHtml(formatKdvDisplay(item.vatRate));
+    default:
+      return "—";
+  }
+}
+
+function materialColHeaderHtml(def: MaterialColDef): string {
+  if (def.hideable && isMaterialColHidden(def.id)) return "";
+  return `<th class="qct-th qct-th-sub qct-sticky-col qct-sticky-col-${def.stickyIndex}" data-material-col="${def.id}" data-col-resize="mat:${def.id}" scope="col">${escapeHtml(def.label)}</th>`;
+}
+
+function materialColBodyHtml(
+  item: Item,
+  def: MaterialColDef,
+  rowIndex: number,
+): string {
+  if (def.hideable && isMaterialColHidden(def.id)) return "";
+  const val =
+    def.id === "idx" ? String(rowIndex + 1) : materialColCellHtml(item, def.id);
+  return `<td class="qct-td qct-td-sticky qct-sticky-col qct-sticky-col-${def.stickyIndex}" data-context-zone="item" data-item-id="${item.id}" data-material-col="${def.id}">${val}</td>`;
+}
+
+function materialColRowModeHeaderHtml(def: MaterialColDef): string {
+  const hiddenClass = isMaterialColHidden(def.id)
+    ? " qct-material-col-hidden"
+    : "";
+  const extraClass =
+    def.id === "quantity"
+      ? " qct-th-row-miktar"
+      : def.id === "unit"
+        ? " qct-th-row-birim"
+        : def.id === "requestTermin"
+          ? " qct-th-row-istenen"
+          : "";
+  return `<th class="qct-th${extraClass}${hiddenClass}" data-material-col="${def.id}" data-col-resize="mat:${def.id}">${escapeHtml(def.label)}</th>`;
+}
+
+function materialColRowModeBodyHtml(
+  item: Item,
+  def: MaterialColDef,
+  itemIdx: number,
+  rowspan: number,
+): string {
+  const hiddenClass = isMaterialColHidden(def.id)
+    ? " qct-material-col-hidden"
+    : "";
+  const val =
+    def.id === "idx" ? String(itemIdx + 1) : materialColCellHtml(item, def.id);
+  return `<td class="qct-td qct-sticky-col qct-sticky-col-${def.stickyIndex}${hiddenClass}" rowspan="${rowspan}" data-context-zone="item" data-item-id="${item.id}" data-material-col="${def.id}">${val}</td>`;
+}
+
+function applyMaterialColumnHiddenClasses(table: HTMLElement): void {
+  table.querySelectorAll("[data-material-col]").forEach((el) => {
+    const colId = el.getAttribute("data-material-col") as MaterialColId | null;
+    if (!colId) return;
+    const def = MATERIAL_DETAIL_COLUMNS.find((c) => c.id === colId);
+    const hidden = !!def?.hideable && isMaterialColHidden(colId);
+    el.classList.toggle("qct-material-col-hidden", hidden);
+    el.classList.remove("qct-th-left-group-end", "qct-td-left-group-end");
+  });
+}
+
+function syncMaterialColumnStickyLayout(): void {
+  const root = getRoot();
+  if (!root || viewMode === "card") return;
+  const table = root.querySelector("table.qct-table") as HTMLTableElement | null;
+  if (!table) return;
+
+  applyMaterialColumnHiddenClasses(table);
+
+  let left = 0;
+  let lastVisibleColId: MaterialColId | null = null;
+  for (const def of MATERIAL_DETAIL_COLUMNS) {
+    const hidden = def.hideable && isMaterialColHidden(def.id);
+    const w = hidden ? 0 : getMaterialColWidthPx(def);
+    if (viewMode === "column") {
+      table.style.setProperty(`--qct-sticky-w${def.stickyIndex}`, `${w}px`);
+      table.style.setProperty(
+        `--qct-sticky-left-${def.stickyIndex}`,
+        `${left}px`,
+      );
+    } else if (viewMode === "row") {
+      table.style.setProperty(`--qct-row-col-min-${def.stickyIndex}`, `${w}px`);
+    }
+    if (!hidden) {
+      left += w;
+      lastVisibleColId = def.id;
+    }
+  }
+
+  if (viewMode === "column") {
+    table.style.setProperty("--qct-sticky-material-span", `${left}px`);
+    const visCount = visibleMaterialColCount();
+    table
+      .querySelectorAll<HTMLTableCellElement>(
+        ".qct-th-sticky-group, .qct-td-sticky-group",
+      )
+      .forEach((el) => {
+        el.colSpan = visCount;
+      });
+    for (const def of COLUMN_QUOTE_COL_RESIZE_DEFS) {
+      const qw = getQuoteColWidthPx("column", def);
+      table.style.setProperty(def.cssVar, `${qw}px`);
+    }
+    syncColumnTableMinWidth(table);
+  } else if (viewMode === "row") {
+    for (const def of ROW_QUOTE_COL_RESIZE_DEFS) {
+      const qw = getQuoteColWidthPx("row", def);
+      table.style.setProperty(def.cssVar, `${qw}px`);
+    }
+  }
+
+  if (lastVisibleColId != null) {
+    table
+      .querySelectorAll(`[data-material-col="${lastVisibleColId}"]`)
+      .forEach((el) => {
+        if (viewMode === "row" && el.tagName === "TH") return;
+        el.classList.add(
+          el.tagName === "TH"
+            ? "qct-th-left-group-end"
+            : "qct-td-left-group-end",
+        );
+      });
+  }
+}
+
+function toggleMaterialColVisibility(colId: MaterialColId): void {
+  setMaterialColVisibility(colId, isMaterialColHidden(colId));
+}
+
 function syncColumnStickyState(): void {
   const root = getRoot();
   if (!root) return;
@@ -2006,6 +3307,7 @@ function toggleColumnSticky(): void {
     /* ignore */
   }
   syncColumnStickyState();
+  applyDemoColumnWidthRefresh();
 }
 
 function setViewMode(mode: "column" | "row" | "card"): void {
@@ -2035,7 +3337,7 @@ function renderHeader(): void {
 
   if (viewMode === "column") {
     let row1 = `<tr class="qct-thead-row qct-thead-row-main">`;
-    row1 += `<th class="qct-th qct-th-sticky-group" colspan="${LEFT_COL_COUNT}">Malzeme Detayı</th>`;
+    row1 += `<th class="qct-th qct-th-sticky-group" colspan="${visibleMaterialColCount()}">Malzeme Detayı</th>`;
     suppliers.forEach((s, idx) => {
       const borderClass =
         idx === lastSupplierIdx ? "qct-th-supplier-last" : "qct-th-supplier";
@@ -2046,84 +3348,68 @@ function renderHeader(): void {
     row1 += `</tr>`;
 
     let row2 = `<tr class="qct-thead-row qct-thead-row-sub">`;
-    row2 += `<th class="qct-th qct-th-sub qct-sticky-col qct-sticky-col-0" scope="col">#</th>`;
-    row2 += `<th class="qct-th qct-th-sub qct-sticky-col qct-sticky-col-1">Malzeme Adı</th>`;
-    row2 += `<th class="qct-th qct-th-sub qct-sticky-col qct-sticky-col-2">Kodu</th>`;
-    row2 += `<th class="qct-th qct-th-sub qct-sticky-col qct-sticky-col-3">Miktar</th>`;
-    row2 += `<th class="qct-th qct-th-sub qct-sticky-col qct-sticky-col-4">Birim</th>`;
-    row2 += `<th class="qct-th qct-th-sub qct-sticky-col qct-sticky-col-5">İstenen Teslim Tarihi</th>`;
-    row2 += `<th class="qct-th qct-th-sub qct-sticky-col qct-sticky-col-6 qct-th-left-group-end">KDV Oranı</th>`;
+    for (const def of MATERIAL_DETAIL_COLUMNS) {
+      row2 += materialColHeaderHtml(def);
+    }
     suppliers.forEach((s, idx) => {
       const endClass =
         idx === lastSupplierIdx
           ? "qct-th-supplier-sub-last"
           : "qct-th-supplier-sub-divider";
       const sid = ` data-supplier-id="${s.id}" data-context-zone="quote"`;
-      row2 += `<th class="qct-th qct-th-sub qct-col-qty"${sid}>Teklif Miktarı</th>`;
+      const resize = (key: string) => ` data-col-resize="col:${key}"`;
+      row2 += `<th class="qct-th qct-th-sub qct-col-qty"${resize("qty")}${sid}>Teklif Miktarı</th>`;
       if (ENABLE_ALINACAK_MIKTAR_INPUT) {
-        row2 += `<th class="qct-th qct-th-sub qct-col-siparis"${sid}>Alınacak</th>`;
+        row2 += `<th class="qct-th qct-th-sub qct-col-siparis"${resize("siparis")}${sid}>Alınacak</th>`;
       }
-      row2 += `<th class="qct-th qct-th-sub qct-col-unit-price"${sid}>Birim Fiyat</th>`;
-      row2 += `<th class="qct-th qct-th-sub qct-col-total"${sid}>Toplam Fiyat</th>`;
-      row2 += `<th class="qct-th qct-th-sub qct-col-termin"${sid}>Teslim Tarihi</th>`;
-      row2 += `<th class="qct-th qct-th-sub qct-th-select qct-col-select ${endClass}"${sid}>Seç</th>`;
+      row2 += `<th class="qct-th qct-th-sub qct-col-unit-price"${resize("unit-price")}${sid}>Birim Fiyat</th>`;
+      row2 += `<th class="qct-th qct-th-sub qct-col-total"${resize("total")}${sid}>Toplam Tutar</th>`;
+      row2 += `<th class="qct-th qct-th-sub qct-col-termin"${resize("termin")}${sid}>Teslim Tarihi</th>`;
+      row2 += `<th class="qct-th qct-th-sub qct-th-select qct-col-select ${endClass}"${resize("select")}${sid}>Seç</th>`;
     });
     row2 += `</tr>`;
     thead.innerHTML = row1 + row2;
   } else if (viewMode === "row") {
-    const colCount = LEFT_COL_COUNT + ROW_VIEW_QUOTE_COL_COUNT;
+    const colCount = visibleMaterialColCount() + ROW_VIEW_QUOTE_COL_COUNT;
     let row1 = `<tr class="qct-thead-row qct-thead-row-main">`;
     row1 += `<th class="qct-th" colspan="${colCount}">Satır Görünümü — Tedarikçi Bazlı</th>`;
     row1 += `</tr>`;
     let row2 = `<tr class="qct-thead-row qct-thead-row-sub">`;
-    row2 += `<th class="qct-th">#</th>`;
-    row2 += `<th class="qct-th">Malzeme Adı</th>`;
-    row2 += `<th class="qct-th">Kodu</th>`;
-    row2 += `<th class="qct-th qct-th-row-miktar">Miktar</th>`;
-    row2 += `<th class="qct-th qct-th-row-birim">Birim</th>`;
-    row2 += `<th class="qct-th qct-th-row-istenen" title="İstenen Teslim Tarihi">İstenen Teslim Tarihi</th>`;
-    row2 += `<th class="qct-th qct-th-left-group-end">KDV Oranı</th>`;
-    row2 += `<th class="qct-th">Firma</th>`;
-    row2 += `<th class="qct-th">Teklif Miktarı</th>`;
-    if (ENABLE_ALINACAK_MIKTAR_INPUT) {
-      row2 += `<th class="qct-th">Alınacak</th>`;
+    for (const def of MATERIAL_DETAIL_COLUMNS) {
+      row2 += materialColRowModeHeaderHtml(def);
     }
-    row2 += `<th class="qct-th">Birim Fiyat</th>`;
-    row2 += `<th class="qct-th">Toplam Fiyat</th>`;
-    row2 += `<th class="qct-th qct-th-row-termin" title="Teslim Tarihi">Teslim Tarihi</th>`;
-    row2 += `<th class="qct-th qct-th-row-select qct-th-select">Seç</th>`;
+    row2 += `<th class="qct-th" data-col-resize="row:firma">Firma</th>`;
+    row2 += `<th class="qct-th" data-col-resize="row:qty">Teklif Miktarı</th>`;
+    if (ENABLE_ALINACAK_MIKTAR_INPUT) {
+      row2 += `<th class="qct-th" data-col-resize="row:siparis">Alınacak</th>`;
+    }
+    row2 += `<th class="qct-th" data-col-resize="row:unit-price">Birim Fiyat</th>`;
+    row2 += `<th class="qct-th" data-col-resize="row:total">Toplam Tutar</th>`;
+    row2 += `<th class="qct-th qct-th-row-termin" data-col-resize="row:termin" title="Teslim Tarihi">Teslim Tarihi</th>`;
+    row2 += `<th class="qct-th qct-th-row-select qct-th-select" data-col-resize="row:select">Seç</th>`;
     row2 += `</tr>`;
     thead.innerHTML = row1 + row2;
   }
+  syncMaterialColumnStickyLayout();
 }
 
 function renderColumnModeBody(symbol: string): string {
   const suppliers = getSuppliers();
+  const displayItems = getDisplayItems();
   let html = "";
 
-  items.forEach((item, idx) => {
+  if (displayItems.length === 0) {
+    const colSpan =
+      visibleMaterialColCount() + suppliers.length * SUPPLIER_SUBCOL_COUNT;
+    return `<tr class="qct-tr qct-tr-filter-empty"><td class="qct-td qct-td-filter-empty" colspan="${colSpan}">Filtreye uyan kalem yok. Filtreleri temizleyin veya arama metnini değiştirin.</td></tr>`;
+  }
+
+  displayItems.forEach((item, idx) => {
     const rowClass = idx % 2 === 0 ? "qct-tr qct-tr-even" : "qct-tr qct-tr-odd";
     html += `<tr class="${rowClass}">`;
-    html += `<td class="qct-td qct-td-sticky qct-sticky-col qct-sticky-col-0" data-context-zone="item" data-item-id="${item.id}">${idx + 1}</td>`;
-    html += `<td class="qct-td qct-td-sticky qct-sticky-col qct-sticky-col-1" data-context-zone="item" data-item-id="${item.id}">${escapeHtml(
-      item.material,
-    )}</td>`;
-    html += `<td class="qct-td qct-td-sticky qct-sticky-col qct-sticky-col-2" data-context-zone="item" data-item-id="${item.id}">${escapeHtml(
-      item.code,
-    )}</td>`;
-    html += `<td class="qct-td qct-td-sticky qct-sticky-col qct-sticky-col-3" data-context-zone="item" data-item-id="${item.id}">${formatQtyForItem(
-      item,
-      item.quantity,
-    )}</td>`;
-    html += `<td class="qct-td qct-td-sticky qct-sticky-col qct-sticky-col-4" data-context-zone="item" data-item-id="${item.id}">${escapeHtml(
-      item.unit,
-    )}</td>`;
-    html += `<td class="qct-td qct-td-sticky qct-sticky-col qct-sticky-col-5" data-context-zone="item" data-item-id="${item.id}">${escapeHtml(
-      formatDateDisplay(item.requestTerminDate),
-    )}</td>`;
-    html += `<td class="qct-td qct-td-sticky qct-sticky-col qct-sticky-col-6 qct-td-left-group-end" data-context-zone="item" data-item-id="${item.id}">${escapeHtml(
-      formatKdvDisplay(item.vatRate),
-    )}</td>`;
+    for (const def of MATERIAL_DETAIL_COLUMNS) {
+      html += materialColBodyHtml(item, def, idx);
+    }
 
     suppliers.forEach((s, sIdx) => {
       const quote = item.quotes.find((q) => q.supplierId === s.id);
@@ -2131,7 +3417,19 @@ function renderColumnModeBody(symbol: string): string {
         sIdx < suppliers.length - 1 ? "qct-td-firm-divider" : "";
 
       if (!quote) {
-        html += `<td class="qct-td qct-td-empty ${firmDividerClass}" colspan="${SUPPLIER_SUBCOL_COUNT}">-</td>`;
+        const noOfferTitle = "Bu firma bu malzeme için teklif vermedi";
+        const zQty = formatQtyForItem(item, 0);
+        const zMoney = `${formatPrice(0)} ${symbol}`;
+        html += `<td class="qct-td qct-col-qty qct-td--no-offer" data-context-zone="quote" data-item-id="${item.id}" data-supplier-id="${s.id}" title="${escapeHtml(noOfferTitle)}">${zQty}</td>`;
+        if (ENABLE_ALINACAK_MIKTAR_INPUT) {
+          html += `<td class="qct-td qct-col-siparis qct-td--no-offer" data-context-zone="quote" data-item-id="${item.id}" data-supplier-id="${s.id}"><input type="text" class="qct-siparis-input qct-siparis-input--idle" value="0" disabled tabindex="-1" title="${escapeHtml(noOfferTitle)}" /></td>`;
+        }
+        html += `<td class="qct-td qct-td-price qct-col-unit-price qct-td--no-offer" data-context-zone="quote" data-item-id="${item.id}" data-supplier-id="${s.id}">${zMoney}</td>`;
+        html += `<td class="qct-td qct-td-total qct-col-total qct-td--no-offer" data-context-zone="quote" data-item-id="${item.id}" data-supplier-id="${s.id}">${zMoney}</td>`;
+        html += `<td class="qct-td qct-col-termin qct-td--no-offer" data-context-zone="quote" data-item-id="${item.id}" data-supplier-id="${s.id}">${escapeHtml(formatDateDisplay(""))}</td>`;
+        html += `<td class="qct-td qct-td-select qct-col-select ${firmDividerClass} qct-td--no-offer" data-context-zone="quote" data-item-id="${item.id}" data-supplier-id="${s.id}">
+          <button type="button" class="select-btn select-btn--no-offer" disabled aria-disabled="true" tabindex="-1" data-item-id="${item.id}" data-supplier-id="${s.id}" title="${escapeHtml(noOfferTitle)}"></button>
+        </td>`;
         return;
       }
 
@@ -2159,9 +3457,7 @@ function renderColumnModeBody(symbol: string): string {
         formatDateDisplay(quote.quoteTerminDate),
       )}</td>`;
       html += `<td class="qct-td qct-td-select qct-col-select ${firmDividerClass}" data-context-zone="quote" data-item-id="${item.id}" data-supplier-id="${s.id}">
-        <button type="button" class="select-btn ${isSelected ? "selected" : ""}" data-action="select-item" data-item-id="${item.id}" data-supplier-id="${s.id}">
-          ${isSelected ? "✓" : ""}
-        </button>
+        ${selectButtonHtml(isSelected, item.id, s.id)}
       </td>`;
     });
 
@@ -2170,7 +3466,7 @@ function renderColumnModeBody(symbol: string): string {
 
   const totals: number[] = [];
   for (const s of suppliers) {
-    const total = items.reduce((sum, item) => {
+    const total = displayItems.reduce((sum, item) => {
       const quote = item.quotes.find((q) => q.supplierId === s.id);
       return sum + (quote?.total || 0);
     }, 0);
@@ -2178,13 +3474,20 @@ function renderColumnModeBody(symbol: string): string {
   }
 
   html += '<tr class="qct-tr qct-tr-total">';
-  html += `<td class="qct-td qct-td-total-label qct-td-sticky-group" colspan="${LEFT_COL_COUNT}">GENEL TOPLAM</td>`;
+  html += `<td class="qct-td qct-td-total-label qct-td-sticky-group" colspan="${visibleMaterialColCount()}">GENEL TOPLAM</td>`;
 
   for (let i = 0; i < suppliers.length; i++) {
     const total = totals[i];
     const sid = suppliers[i].id;
-    const selectedSum = selectedTotalForSupplier(sid);
-    const unitPriceSum = unitPriceSumForSupplier(sid);
+    let selectedSum = 0;
+    let unitPriceSum = 0;
+    for (const item of displayItems) {
+      const quote = item.quotes.find((q) => q.supplierId === sid);
+      if (quote) unitPriceSum += quote.unitPrice;
+      if (quote && isQuoteSelected(item.id, sid)) {
+        selectedSum += lineTotalAdjusted(item, quote);
+      }
+    }
     const selectedCellText =
       selectedSum > 0 ? `${formatPrice(selectedSum)} ${symbol}` : "—";
     const unitPriceCellText = `${formatPrice(unitPriceSum)} ${symbol}`;
@@ -2219,8 +3522,12 @@ function getLastOfferQuote(item: Item): Quote | undefined {
 const QCT_CARD_COLLAPSE_SVG = `<svg class="qct-item-card__collapse-svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>`;
 
 function buildCardViewHtml(symbol: string): string {
+  const displayItems = getDisplayItems();
+  if (displayItems.length === 0) {
+    return `<div class="qct-filter-empty" role="status">Filtreye uyan kalem yok. Filtreleri temizleyin veya arama metnini değiştirin.</div>`;
+  }
   let html = "";
-  items.forEach((item, cardIdx) => {
+  displayItems.forEach((item, cardIdx) => {
     const cardTone =
       item.id % 2 === 0 ? "qct-item-card--even" : "qct-item-card--odd";
     const lastOffer = getLastOfferQuote(item);
@@ -2241,23 +3548,19 @@ function buildCardViewHtml(symbol: string): string {
     html += `<dl class="qct-item-card__meta qct-item-card__meta--grid" aria-label="Malzeme bilgileri">`;
     html += `<div class="qct-item-card__meta-col">`;
     html += `<div class="qct-item-card__meta-row"><dt>Kod</dt><dd>${escapeHtml(item.code)}</dd></div>`;
-    html += `<div class="qct-item-card__meta-row"><dt>Miktar</dt><dd>${formatQtyForItem(item, item.quantity)} ${escapeHtml(item.unit)}</dd></div>`;
+    html += cardItemMetaExtraRow("Tipi", item.itemType);
     html += `</div>`;
     html += `<div class="qct-item-card__meta-col">`;
-    html += `<div class="qct-item-card__meta-row"><dt>İstenen teslim</dt><dd>${escapeHtml(formatDateDisplay(item.requestTerminDate))}</dd></div>`;
-    html += `<div class="qct-item-card__meta-row"><dt>KDV</dt><dd>${escapeHtml(formatKdvDisplay(item.vatRate))}</dd></div>`;
-    html += `</div>`;
-    html += `<div class="qct-item-card__meta-col qct-item-card__meta-col--extra">`;
-    html += cardItemMetaExtraRow("Tipi", item.itemType);
-    html += cardItemMetaExtraRow("KİK maddesi", item.kikArticle);
+    html += cardItemMetaExtraRow("Marka", item.brand);
+    html += cardItemMetaExtraRow("Model", item.model);
     html += `</div>`;
     html += `<div class="qct-item-card__meta-col qct-item-card__meta-col--extra">`;
     html += cardItemMetaExtraRow("Ana grup", item.mainGroup);
     html += cardItemMetaExtraRow("Alt grup", item.subGroup);
     html += `</div>`;
     html += `<div class="qct-item-card__meta-col qct-item-card__meta-col--extra">`;
-    html += cardItemMetaExtraRow("Marka", item.brand);
-    html += cardItemMetaExtraRow("Model", item.model);
+    html += `<div class="qct-item-card__meta-row"><dt>${escapeHtml(cardViewLabel("İstenen teslim"))}</dt><dd>${escapeHtml(formatDateDisplay(item.requestTerminDate))}</dd></div>`;
+    html += `<div class="qct-item-card__meta-row"><dt>KDV (%)</dt><dd>${escapeHtml(formatKdvDisplay(item.vatRate))}</dd></div>`;
     html += `</div>`;
     html += `</dl>`;
     html += `</div>`;
@@ -2277,16 +3580,16 @@ function buildCardViewHtml(symbol: string): string {
       html += `<div class="qct-quote-row__termin qct-quote-row__termin--mobile" aria-label="Teslim tarihi"><span class="qct-quote-row__termin-val${terminLateClass(item, quote)}">${escapeHtml(formatDateDisplay(quote.quoteTerminDate))}</span></div>`;
       html += `<div class="qct-quote-row__main">`;
       html += `<div class="qct-quote-row__stats">`;
-      html += `<span class="qct-quote-stat"><span class="qct-quote-stat__label">Teklif miktarı</span><span class="qct-quote-stat__val${qtyVsRequestClass(item, quote)}">${formatQtyForItem(item, quote.teklifMiktari)}</span></span>`;
+      html += `<span class="qct-quote-stat"><span class="qct-quote-stat__label">${escapeHtml(cardViewLabel("Teklif miktarı"))}</span><span class="qct-quote-stat__val${qtyVsRequestClass(item, quote)}">${formatQtyForItem(item, quote.teklifMiktari)}</span></span>`;
       if (ENABLE_ALINACAK_MIKTAR_INPUT) {
         html += `<div class="qct-quote-stat qct-quote-stat--siparis"><div class="qct-quote-stat__siparis-stack"><div class="qct-quote-stat__label">Alınacak</div><div class="qct-quote-stat__val">${siparisInputHtml(item, quote)}</div></div></div>`;
       }
-      html += `<span class="qct-quote-stat"><span class="qct-quote-stat__label">Birim fiyat</span><span class="qct-quote-stat__val">${formatPrice(quote.unitPrice)} ${symbol}</span></span>`;
+      html += `<span class="qct-quote-stat"><span class="qct-quote-stat__label">${escapeHtml(cardViewLabel("Birim fiyat"))}</span><span class="qct-quote-stat__val">${formatPrice(quote.unitPrice)} ${symbol}</span></span>`;
       html += `<span class="qct-quote-stat"><span class="qct-quote-stat__label">Toplam</span><span class="qct-quote-stat__val qct-quote-stat__val--total">${formatPrice(lineTotalAdjusted(item, quote))} ${symbol}</span></span>`;
       html += `<span class="qct-quote-stat qct-quote-stat--teslim-desktop"><span class="qct-quote-stat__label">Teslim</span><span class="qct-quote-stat__val${terminLateClass(item, quote)}">${escapeHtml(formatDateDisplay(quote.quoteTerminDate))}</span></span>`;
       html += `</div></div>`;
       html += `<div class="qct-quote-row__action">`;
-      html += `<button type="button" class="select-btn ${isSelected ? "selected" : ""}" data-action="select-item" data-item-id="${item.id}" data-supplier-id="${quote.supplierId}">${isSelected ? "✓" : ""}</button>`;
+      html += selectButtonHtml(isSelected, item.id, quote.supplierId);
       html += `</div></div>`;
     });
     html += `</fieldset>`;
@@ -2298,35 +3601,28 @@ function buildCardViewHtml(symbol: string): string {
 
 function renderRowModeBody(symbol: string): string {
   let html = "";
-  const colCount = LEFT_COL_COUNT + ROW_VIEW_QUOTE_COL_COUNT;
+  const colCount = visibleMaterialColCount() + ROW_VIEW_QUOTE_COL_COUNT;
+  const displayItems = getDisplayItems();
 
-  items.forEach((item, itemIdx) => {
+  if (displayItems.length === 0) {
+    return `<tr class="qct-tr qct-tr-filter-empty"><td class="qct-td qct-td-filter-empty" colspan="${colCount}">Filtreye uyan kalem yok. Filtreleri temizleyin veya arama metnini değiştirin.</td></tr>`;
+  }
+
+  displayItems.forEach((item, itemIdx) => {
     item.quotes.forEach((quote, qIdx) => {
       const isFirst = qIdx === 0;
       const rowClass =
         item.id % 2 === 0 ? "qct-tr qct-tr-even" : "qct-tr qct-tr-odd";
       html += `<tr class="${rowClass}">`;
       if (isFirst) {
-        html += `<td class="qct-td qct-sticky-col qct-sticky-col-0" rowspan="${item.quotes.length}" data-context-zone="item" data-item-id="${item.id}">${itemIdx + 1}</td>`;
-        html += `<td class="qct-td qct-sticky-col qct-sticky-col-1" rowspan="${item.quotes.length}" data-context-zone="item" data-item-id="${item.id}">${escapeHtml(
-          item.material,
-        )}</td>`;
-        html += `<td class="qct-td qct-sticky-col qct-sticky-col-2" rowspan="${item.quotes.length}" data-context-zone="item" data-item-id="${item.id}">${escapeHtml(
-          item.code,
-        )}</td>`;
-        html += `<td class="qct-td qct-sticky-col qct-sticky-col-3" rowspan="${item.quotes.length}" data-context-zone="item" data-item-id="${item.id}">${formatQtyForItem(
-          item,
-          item.quantity,
-        )}</td>`;
-        html += `<td class="qct-td qct-sticky-col qct-sticky-col-4" rowspan="${item.quotes.length}" data-context-zone="item" data-item-id="${item.id}">${escapeHtml(
-          item.unit,
-        )}</td>`;
-        html += `<td class="qct-td qct-sticky-col qct-sticky-col-5" rowspan="${item.quotes.length}" data-context-zone="item" data-item-id="${item.id}">${escapeHtml(
-          formatDateDisplay(item.requestTerminDate),
-        )}</td>`;
-        html += `<td class="qct-td qct-sticky-col qct-sticky-col-6 qct-td-left-group-end" rowspan="${item.quotes.length}" data-context-zone="item" data-item-id="${item.id}">${escapeHtml(
-          formatKdvDisplay(item.vatRate),
-        )}</td>`;
+        for (const def of MATERIAL_DETAIL_COLUMNS) {
+          html += materialColRowModeBodyHtml(
+            item,
+            def,
+            itemIdx,
+            item.quotes.length,
+          );
+        }
       }
       const priceColorClass = getPriceColorClass(item, quote.supplierId);
       const isSelected = isQuoteSelected(item.id, quote.supplierId);
@@ -2354,9 +3650,7 @@ function renderRowModeBody(symbol: string): string {
         formatDateDisplay(quote.quoteTerminDate),
       )}</td>`;
       html += `<td class="qct-td qct-td-select qct-col-select" data-context-zone="quote" data-item-id="${item.id}" data-supplier-id="${quote.supplierId}">
-        <button type="button" class="select-btn ${isSelected ? "selected" : ""}" data-action="select-item" data-item-id="${item.id}" data-supplier-id="${quote.supplierId}">
-          ${isSelected ? "✓" : ""}
-        </button>
+        ${selectButtonHtml(isSelected, item.id, quote.supplierId)}
       </td>`;
       html += "</tr>";
     });
@@ -2396,10 +3690,43 @@ function syncRowColgroup(): void {
   }
   const cg = document.createElement("colgroup");
   cg.className = "qct-row-cols";
-  const rowColWidths = ENABLE_ALINACAK_MIKTAR_INPUT
-    ? ROW_COL_WIDTHS_WITH_ALINACAK
-    : ROW_COL_WIDTHS_NO_ALINACAK;
+  const rowColWidths = buildRowColgroupWidthPercents();
   cg.innerHTML = rowColWidths.map((w) => `<col style="width:${w}" />`).join("");
+  const thead = table.querySelector("thead");
+  if (thead) {
+    table.insertBefore(cg, thead);
+  } else {
+    table.insertBefore(cg, table.firstChild);
+  }
+}
+
+/** Kolon görünümü: piksel colgroup — sticky genişlikler ile hücreler birebir (width:100% şişmesin). */
+function syncColumnColgroup(): void {
+  const table = getQctTableEl();
+  if (!table) return;
+  table.querySelector("colgroup.qct-column-cols")?.remove();
+  if (viewMode !== "column") return;
+  if (typeof window !== "undefined" && window.innerWidth <= MOBILE_MAX_WIDTH) {
+    return;
+  }
+
+  const cols: string[] = [];
+  for (const def of MATERIAL_DETAIL_COLUMNS) {
+    if (def.hideable && isMaterialColHidden(def.id)) continue;
+    cols.push(`<col style="width:${getMaterialColWidthPx(def)}px" />`);
+  }
+  const supplierCount = getSuppliers().length;
+  for (let s = 0; s < supplierCount; s++) {
+    for (const def of COLUMN_QUOTE_COL_RESIZE_DEFS) {
+      cols.push(
+        `<col style="width:${getQuoteColWidthPx("column", def)}px" />`,
+      );
+    }
+  }
+
+  const cg = document.createElement("colgroup");
+  cg.className = "qct-column-cols";
+  cg.innerHTML = cols.join("");
   const thead = table.querySelector("thead");
   if (thead) {
     table.insertBefore(cg, thead);
@@ -2456,16 +3783,19 @@ function syncCardCollapseAllToggleButtons(): void {
   if (cards && cards.length > 0) {
     allCollapsed = true;
     cards.forEach((c) => {
-      if (!c.classList.contains("qct-item-card--collapsed")) allCollapsed = false;
+      if (!c.classList.contains("qct-item-card--collapsed"))
+        allCollapsed = false;
     });
   } else {
     allCollapsed = false;
   }
   const label = allCollapsed ? "Tümünü genişlet" : "Tümünü daralt";
-  root.querySelectorAll<HTMLButtonElement>(".qct-card-collapse-all-toggle").forEach((btn) => {
-    btn.textContent = label;
-    btn.setAttribute("aria-label", label);
-  });
+  root
+    .querySelectorAll<HTMLButtonElement>(".qct-card-collapse-all-toggle")
+    .forEach((btn) => {
+      btn.textContent = label;
+      btn.setAttribute("aria-label", label);
+    });
 }
 
 function bindCardRibbonResizeObserver(mobileCards: HTMLElement | null): void {
@@ -2503,6 +3833,7 @@ function renderTable(): void {
         ? "1"
         : "0",
     );
+    syncReadOnlyToolbar(rootEl);
   }
 
   syncRowViewLayoutClass();
@@ -2546,6 +3877,10 @@ function renderTable(): void {
   }
   updateSelectedTotal();
   syncRowColgroup();
+  syncColumnColgroup();
+  syncMaterialColumnStickyLayout();
+  setupDemoColumnResizeHandles();
+  syncFilterBarUi();
   requestAnimationFrame(() => {
     requestAnimationFrame(() => {
       fitAllSiparisInputs(rootEl ?? getRoot() ?? undefined);
@@ -2792,6 +4127,8 @@ interface ExportItem {
   requestNumbers?: string;
   requestNumbersList?: string[];
   justification?: string;
+  technicalDesc?: string;
+  estimatedPrice?: number;
   itemType?: string;
   mainGroup?: string;
   subGroup?: string;
@@ -2812,13 +4149,36 @@ interface ExportData {
   teklifGrupNo?: string;
   /** PDF üst sağ tarih (yyyy-MM-dd) */
   documentDate?: string;
+  /** Form docNo — Değerlendirme Belge No */
+  degerlendirmeBelgeNo?: string;
+  /** Form lookup luKikMaddesi */
+  kikMaddesi?: string;
   /** Karar özeti PDF sonu; yoksa yer tutucu metin */
   kararSonucu?: string;
   /** TRY dışı: döviz kuru satış + tarih (PDF/Word/Excel üst bilgi) */
   currencyExchangeRateNote?: string;
   /** Sunucu: çoklu seçimde alınacak toplamı talep miktarını aşmasın (ExportRequestValidator). */
   capAlinacakSumAtTalep?: boolean;
+  /** Seçili kalem → birincil firma. Bileşendeki `selectedItems` ile aynı. */
+  selectedItems?: Record<number, number>;
+  /** PDF sol üst logo. Bileşen formdaki `tboxImageUrl` değerini gönderir. */
+  logoImageUrl?: string;
+  /** Onay belgesi — idarenin adı */
+  usrFirmaAdi?: string;
+  /** Onay belgesi — genel müdür */
+  genelMudurAdi?: string;
+  /** Onay belgesi ve fiyat araştırma formu — alım görevlisi */
+  alimGorevlisiAdSoyad?: string;
+  alimGorevlisiUnvan?: string;
 }
+
+/** Demo kimlik. Gerçek kurum veya kişi adı yok. */
+const DEMO_EXPORT_IDENTITY = {
+  usrFirmaAdi: "Örnek Kurum A.Ş.",
+  genelMudurAdi: "Ayşe Demir",
+  alimGorevlisiAdSoyad: "Mehmet Kaya",
+  alimGorevlisiUnvan: "Satın Alma Görevlisi",
+};
 
 /** TRY dışı seçimde PDF/Word/Excel için kur bilgisi (ekrandaki döviz satırı ile uyumlu). */
 function buildCurrencyExchangeRateNote(): string | undefined {
@@ -2861,6 +4221,8 @@ function buildExportPayload(): ExportData {
     currencySymbol: getCurrencySymbol(),
     currencyExchangeRateNote: buildCurrencyExchangeRateNote(),
     teklifGrupNo: getTeklifGrupNoForExport(),
+    degerlendirmeBelgeNo: getDegerlendirmeBelgeNoForExport(),
+    kikMaddesi: getKikMaddesiForExport(),
     documentDate: getDocumentDateIsoForExport(),
     items: items.map((item) => {
       const unitPricesConv = item.quotes.map((q) => cv(q.unitPrice));
@@ -2901,6 +4263,15 @@ function buildExportPayload(): ExportData {
         requestNumbers:
           item.requestNumbers ?? defaultRequestNumbersForItem(item),
         requestNumbersList: item.requestNumbersList,
+        justification: item.justification,
+        ...(item.technicalDesc != null &&
+        String(item.technicalDesc).trim() !== ""
+          ? { technicalDesc: String(item.technicalDesc).trim() }
+          : {}),
+        ...(item.estimatedPrice != null &&
+        !Number.isNaN(Number(item.estimatedPrice))
+          ? { estimatedPrice: Number(item.estimatedPrice) }
+          : {}),
         itemType: item.itemType,
         mainGroup: item.mainGroup,
         subGroup: item.subGroup,
@@ -2938,7 +4309,12 @@ function buildExportPayload(): ExportData {
     minTotal: totals.length ? Math.min(...totals) : 0,
     maxTotal: totals.length ? Math.max(...totals) : 0,
     selectedTotal,
+    selectedItems: getSelectedItemsFirstIdMap(),
     capAlinacakSumAtTalep: CAP_ALINACAK_SUM_AT_TALEP,
+    usrFirmaAdi: DEMO_EXPORT_IDENTITY.usrFirmaAdi,
+    genelMudurAdi: DEMO_EXPORT_IDENTITY.genelMudurAdi,
+    alimGorevlisiAdSoyad: DEMO_EXPORT_IDENTITY.alimGorevlisiAdSoyad,
+    alimGorevlisiUnvan: DEMO_EXPORT_IDENTITY.alimGorevlisiUnvan,
   };
 }
 
@@ -3060,10 +4436,6 @@ async function exportToExcel(): Promise<void> {
   await exportToFormat("xlsx");
 }
 
-async function generateShareLink(): Promise<void> {
-  console.log("[qct] Link üret — henüz uygulanmadı");
-}
-
 async function printMukayesePage(): Promise<void> {
   try {
     if (!confirmProceedWithSelectionGaps()) return;
@@ -3078,6 +4450,7 @@ async function printMukayesePage(): Promise<void> {
 }
 
 function startOrderProcess(): void {
+  if (isReadOnly()) return;
   const completeness = validateSelectionCompleteness();
   if (!completeness.isComplete) {
     alert(
@@ -3091,29 +4464,49 @@ function startOrderProcess(): void {
   );
 }
 
-/** Before save simülasyonu: uyarı + konsola tam sonuç */
+/** Before save simülasyonu: eksik seçim + satın alma yöntemine göre en uygun seçim */
 function runSelectionCompletenessSimulation(): void {
   const r = validateSelectionCompleteness();
+  const opt = validateOptimalSelection();
   console.log("[qct] validateSelectionCompleteness()", r);
-  if (r.isComplete) {
-    alert(
-      `Before save: tamam. Teklifli ${r.summary.itemsWithQuotes} kalemde seçim var.`,
-    );
-  } else {
+  console.log("[qct] validateOptimalSelection()", opt);
+
+  const parts: string[] = [];
+  if (!r.isComplete) {
     const codes = r.missingItems.map((m) => m.code).join(", ");
-    alert(
-      `Before save: eksik seçim (${r.missingItemIds.length} kalem). Kodlar: ${codes}`,
+    parts.push(
+      `Eksik seçim (${r.missingItemIds.length} kalem). Kodlar: ${codes}`,
     );
   }
+  if (!opt.isOptimal) {
+    const preview = opt.issues.slice(0, 8).join("\n");
+    const more =
+      opt.issues.length > 8 ? `\n… (+${opt.issues.length - 8} kalem)` : "";
+    parts.push(
+      `${opt.mode === "GENEL" ? "Genel" : "Kısmi"} satın almada en uygun seçim değil:\n${preview}${more}`,
+    );
+  }
+
+  if (parts.length === 0) {
+    alert(
+      `Kaydetme öncesi: tamam. Teklifli ${r.summary.itemsWithQuotes} kalemde en uygun seçim yapılmış.`,
+    );
+    return;
+  }
+  alert(`Kaydetme öncesi uyarı:\n\n${parts.join("\n\n")}`);
 }
 
 let contextMenuTarget:
   | { zone: "quote"; itemId: number | null; supplierId: number }
   | { zone: "sticky" }
   | { zone: "item"; itemId: number }
+  | { zone: "materialCol"; colId: MaterialColId }
   | null = null;
+/** Kolon göster/gizle menüsü açıkken tablo yenilemesinden gelen scroll/click kapanmayı engeller */
+let contextMenuSuppressCloseUntil = 0;
 
 function hideContextMenu(): void {
+  if (Date.now() < contextMenuSuppressCloseUntil) return;
   const menu = qctGetElementById("qctContextMenu");
   if (menu) menu.classList.add("qct-hidden");
   contextMenuTarget = null;
@@ -3134,21 +4527,11 @@ function closeDownloadMenuOnOutsideClick(ev: MouseEvent): void {
 
 function showContextMenu(clientX: number, clientY: number): void {
   const menu = qctGetElementById("qctContextMenu");
-  if (!menu) return;
+  if (!menu || !contextMenuTarget) return;
+  menu.innerHTML = buildContextMenuHtml(contextMenuTarget);
   menu.classList.remove("qct-hidden");
   menu.style.left = `${clientX}px`;
   menu.style.top = `${clientY}px`;
-}
-
-/** Hangi bağlam menü öğelerinin görüneceği: sticky = malzeme başlıkları, item = malzeme hücreleri/kart, quote = teklif */
-function setContextMenuMode(zone: "quote" | "sticky" | "item"): void {
-  const menu = qctGetElementById("qctContextMenu");
-  if (!menu) return;
-  menu.querySelectorAll("[data-ctx-for]").forEach((el) => {
-    const forAttr = (el as HTMLElement).getAttribute("data-ctx-for");
-    const show = forAttr === zone;
-    el.classList.toggle("qct-hidden", !show);
-  });
 }
 
 function attachRootListeners(root: HTMLElement): void {
@@ -3186,10 +4569,6 @@ function attachRootListeners(root: HTMLElement): void {
         }
         return;
       }
-      if (action === "generate-link") {
-        void generateShareLink();
-        return;
-      }
       if (action === "print-page") {
         void printMukayesePage();
         return;
@@ -3198,11 +4577,17 @@ function attachRootListeners(root: HTMLElement): void {
         runSelectionCompletenessSimulation();
         return;
       }
+      if (action === "clear-item-filter") {
+        clearItemFilter();
+        return;
+      }
       if (action === "start-order") {
+        if (isReadOnly()) return;
         startOrderProcess();
         return;
       }
       if (action === "select-item") {
+        if (isReadOnly()) return;
         const itemId = Number(btn.getAttribute("data-item-id"));
         const supplierId = Number(btn.getAttribute("data-supplier-id"));
         if (!Number.isNaN(itemId) && !Number.isNaN(supplierId)) {
@@ -3237,7 +4622,8 @@ function attachRootListeners(root: HTMLElement): void {
           const t = card.querySelector<HTMLButtonElement>(
             '[data-action="toggle-item-card-collapse"]',
           );
-          if (t) t.setAttribute("aria-expanded", nextCollapsed ? "false" : "true");
+          if (t)
+            t.setAttribute("aria-expanded", nextCollapsed ? "false" : "true");
         });
         syncCardCollapseAllToggleButtons();
         requestAnimationFrame(() => {
@@ -3263,25 +4649,39 @@ function attachRootListeners(root: HTMLElement): void {
     const stickyTh = t.closest(
       "thead .qct-th-sticky-group, thead .qct-sticky-col",
     ) as HTMLElement | null;
+    const materialColTh = t.closest(
+      "thead [data-material-col]",
+    ) as HTMLElement | null;
     const desktop =
       typeof window !== "undefined" && window.innerWidth > MOBILE_MAX_WIDTH;
+    if (
+      materialColTh &&
+      root.contains(materialColTh) &&
+      (viewMode === "column" || viewMode === "row") &&
+      desktop
+    ) {
+      const colId = materialColTh.getAttribute(
+        "data-material-col",
+      ) as MaterialColId | null;
+      const def = colId
+        ? MATERIAL_DETAIL_COLUMNS.find((c) => c.id === colId)
+        : undefined;
+      if (def && colId) {
+        ev.preventDefault();
+        contextMenuTarget = { zone: "materialCol", colId };
+        showContextMenu(ev.clientX, ev.clientY);
+        return;
+      }
+    }
     if (
       stickyTh &&
       root.contains(stickyTh) &&
       viewMode === "column" &&
-      desktop
+      desktop &&
+      !materialColTh
     ) {
       ev.preventDefault();
       contextMenuTarget = { zone: "sticky" };
-      const stickyBtn = root.querySelector<HTMLButtonElement>(
-        '#qctContextMenu [data-action="toggle-column-sticky"]',
-      );
-      if (stickyBtn) {
-        stickyBtn.textContent = columnStickyEnabled
-          ? "Sütunları kaydır"
-          : "Malzeme sütunlarını sabitle";
-      }
-      setContextMenuMode("sticky");
       showContextMenu(ev.clientX, ev.clientY);
       return;
     }
@@ -3314,7 +4714,6 @@ function attachRootListeners(root: HTMLElement): void {
       }
       ev.preventDefault();
       contextMenuTarget = { zone: "quote", itemId, supplierId };
-      setContextMenuMode("quote");
       showContextMenu(ev.clientX, ev.clientY);
       return;
     }
@@ -3337,7 +4736,6 @@ function attachRootListeners(root: HTMLElement): void {
       }
       ev.preventDefault();
       contextMenuTarget = { zone: "item", itemId };
-      setContextMenuMode("item");
       showContextMenu(ev.clientX, ev.clientY);
       return;
     }
@@ -3362,143 +4760,192 @@ function attachRootListeners(root: HTMLElement): void {
     });
   }
 
-  document.addEventListener("click", hideContextMenu);
+  document.addEventListener("click", (ev) => {
+    const t = ev.target;
+    if (t instanceof Element && t.closest("#qctContextMenu")) return;
+    hideContextMenu();
+  });
   document.addEventListener("click", closeDownloadMenuOnOutsideClick);
-  document.addEventListener("scroll", hideContextMenu, true);
+  document.addEventListener(
+    "scroll",
+    (ev) => {
+      if (Date.now() < contextMenuSuppressCloseUntil) return;
+      const menu = qctGetElementById("qctContextMenu");
+      if (menu && !menu.classList.contains("qct-hidden")) {
+        const t = ev.target;
+        if (
+          t instanceof Element &&
+          t.closest(".qct-table-container, .qct-table-scroll, .qct-wrapper")
+        ) {
+          return;
+        }
+      }
+      hideContextMenu();
+    },
+    true,
+  );
 }
 
 function attachContextMenuActions(): void {
   const menu = qctGetElementById("qctContextMenu");
   if (!menu) return;
-  menu.querySelectorAll("[data-action]").forEach((el) => {
-    el.addEventListener("click", (e) => {
+  menu.addEventListener("change", (e) => {
+    const input = (e.target as HTMLElement | null)?.closest(
+      "[data-action='set-material-col-visible']",
+    ) as HTMLInputElement | null;
+    if (!input || !menu.contains(input)) return;
+    e.stopPropagation();
+    const colId = input.getAttribute(
+      "data-material-col",
+    ) as MaterialColId | null;
+    if (colId) setMaterialColVisibility(colId, input.checked);
+  });
+  menu.addEventListener("click", (e) => {
+    if ((e.target as HTMLElement).closest(".qct-context-menu-check")) {
       e.stopPropagation();
-      const action = (el as HTMLElement).getAttribute("data-action");
-      const t = contextMenuTarget;
-      if (action === "toggle-column-sticky") {
-        hideContextMenu();
-        toggleColumnSticky();
-        return;
-      }
+      return;
+    }
+    const el = (e.target as HTMLElement).closest(
+      "[data-action]",
+    ) as HTMLElement | null;
+    if (!el || !menu.contains(el)) return;
+    e.stopPropagation();
+    const action = el.getAttribute("data-action");
+    if (action === "set-material-col-visible") return;
+    const t = contextMenuTarget;
+    if (action === "toggle-column-sticky") {
       hideContextMenu();
-      if (!t || t.zone === "sticky") return;
-      if (action === "open-malzeme-card") {
-        if (t.zone !== "item") return;
-        const item = items.find((i) => i.id === t.itemId);
-        console.log("[qct] Malzeme kartı", { item });
-        return;
+      toggleColumnSticky();
+      return;
+    }
+    if (action === "hide-material-col") {
+      hideContextMenu();
+      const colId = el.getAttribute(
+        "data-material-col",
+      ) as MaterialColId | null;
+      if (colId) setMaterialColVisibility(colId, false);
+      return;
+    }
+    hideContextMenu();
+    if (!t || t.zone === "sticky" || t.zone === "materialCol") return;
+    if (action === "open-malzeme-card") {
+      if (t.zone !== "item") return;
+      const item = items.find((i) => i.id === t.itemId);
+      console.log("[qct] Malzeme kartı", { item });
+      return;
+    }
+    if (action === "open-talep-form") {
+      if (t.zone !== "item") return;
+      const item = items.find((i) => i.id === t.itemId);
+      const hook = (
+        window as Window &
+          typeof globalThis & {
+            qctOnOpenTalepForm?: (it: Item) => void | Promise<void>;
+          }
+      ).qctOnOpenTalepForm;
+      if (item && hook) {
+        void hook(item);
+      } else {
+        console.log("[qct] Talep formu", { item });
       }
-      if (action === "open-talep-form") {
-        if (t.zone !== "item") return;
-        const item = items.find((i) => i.id === t.itemId);
-        const hook = (
-          window as Window &
-            typeof globalThis & {
-              qctOnOpenTalepForm?: (it: Item) => void | Promise<void>;
-            }
-        ).qctOnOpenTalepForm;
-        if (item && hook) {
-          void hook(item);
-        } else {
-          console.log("[qct] Talep formu", { item });
-        }
-        return;
-      }
-      if (action === "open-teklif-form") {
-        if (t.zone !== "quote") return;
-        let item =
-          t.itemId != null ? items.find((i) => i.id === t.itemId) : undefined;
-        let quote = item
-          ? findQuoteBySupplierId(item, t.supplierId)
-          : undefined;
-        if (!quote) {
-          for (const it of items) {
-            const q = findQuoteBySupplierId(it, t.supplierId);
-            if (q) {
-              quote = q;
-              if (!item) item = it;
-              break;
-            }
+      return;
+    }
+    if (action === "open-teklif-form") {
+      if (t.zone !== "quote") return;
+      let item =
+        t.itemId != null ? items.find((i) => i.id === t.itemId) : undefined;
+      let quote = item ? findQuoteBySupplierId(item, t.supplierId) : undefined;
+      if (!quote) {
+        for (const it of items) {
+          const q = findQuoteBySupplierId(it, t.supplierId);
+          if (q) {
+            quote = q;
+            if (!item) item = it;
+            break;
           }
         }
-        const firma = quote
-          ? {
-              supplierId: quote.supplierId,
-              supplierName: quote.supplierName,
-            }
-          : null;
-        console.log("[qct] Teklif formu", {
+      }
+      const firma = quote
+        ? {
+            supplierId: quote.supplierId,
+            supplierName: quote.supplierName,
+          }
+        : null;
+      console.log("[qct] Teklif formu", {
+        kalem: item,
+        firma,
+        quote,
+      });
+      return;
+    }
+    if (action === "open-cari-card") {
+      if (t.zone !== "quote") return;
+      let item =
+        t.itemId != null ? items.find((i) => i.id === t.itemId) : undefined;
+      let quote = item ? findQuoteBySupplierId(item, t.supplierId) : undefined;
+      if (!quote) {
+        for (const it of items) {
+          const q = findQuoteBySupplierId(it, t.supplierId);
+          if (q) {
+            quote = q;
+            if (!item) item = it;
+            break;
+          }
+        }
+      }
+      const hook = (
+        window as Window &
+          typeof globalThis & {
+            qctOnOpenCariCard?: (ctx: {
+              item: Item | null;
+              supplierId: number;
+              quote?: Quote;
+            }) => void | Promise<void>;
+          }
+      ).qctOnOpenCariCard;
+      const firma = quote
+        ? {
+            supplierId: quote.supplierId,
+            supplierName: quote.supplierName,
+          }
+        : null;
+      if (hook) {
+        void hook({
+          item: item ?? null,
+          supplierId: t.supplierId,
+          ...(quote ? { quote } : {}),
+        });
+      } else {
+        console.log("[qct] Cari kartı", {
           kalem: item,
           firma,
           quote,
         });
-        return;
       }
-      if (action === "open-cari-card") {
-        if (t.zone !== "quote") return;
-        let item =
-          t.itemId != null ? items.find((i) => i.id === t.itemId) : undefined;
-        let quote = item
-          ? findQuoteBySupplierId(item, t.supplierId)
-          : undefined;
-        if (!quote) {
-          for (const it of items) {
-            const q = findQuoteBySupplierId(it, t.supplierId);
-            if (q) {
-              quote = q;
-              if (!item) item = it;
-              break;
-            }
-          }
-        }
-        const hook = (
-          window as Window &
-            typeof globalThis & {
-              qctOnOpenCariCard?: (ctx: {
-                item: Item | null;
-                supplierId: number;
-                quote?: Quote;
-              }) => void | Promise<void>;
-            }
-        ).qctOnOpenCariCard;
-        const firma = quote
-          ? {
-              supplierId: quote.supplierId,
-              supplierName: quote.supplierName,
-            }
-          : null;
-        if (hook) {
-          void hook({
-            item: item ?? null,
-            supplierId: t.supplierId,
-            ...(quote ? { quote } : {}),
-          });
-        } else {
-          console.log("[qct] Cari kartı", {
-            kalem: item,
-            firma,
-            quote,
-          });
-        }
-        return;
-      }
-    });
+    }
   });
 }
 
 const qctWindow = window as unknown as {
   exportToExcel: typeof exportToExcel;
   exportToFormat: typeof exportToFormat;
-  generateShareLink: typeof generateShareLink;
   printMukayesePage: typeof printMukayesePage;
+  getSatinAlmaYontemi: typeof getSatinAlmaYontemi;
+  setSatinAlmaYontemi: typeof setSatinAlmaYontemi;
+  validateOptimalSelection: typeof validateOptimalSelection;
+  applyOptimalSelectionBySatinAlmaYontemi: typeof applyOptimalSelectionBySatinAlmaYontemi;
   qctValidateSelectionCompleteness: typeof validateSelectionCompleteness;
   qctEvaluateMukayeseSelectionCompleteness: typeof evaluateMukayeseSelectionCompleteness;
   setCurrencies: typeof setCurrencies;
 };
 qctWindow.exportToExcel = exportToExcel;
 qctWindow.exportToFormat = exportToFormat;
-qctWindow.generateShareLink = generateShareLink;
 qctWindow.printMukayesePage = printMukayesePage;
+qctWindow.getSatinAlmaYontemi = getSatinAlmaYontemi;
+qctWindow.setSatinAlmaYontemi = setSatinAlmaYontemi;
+qctWindow.validateOptimalSelection = validateOptimalSelection;
+qctWindow.applyOptimalSelectionBySatinAlmaYontemi =
+  applyOptimalSelectionBySatinAlmaYontemi;
 qctWindow.qctValidateSelectionCompleteness = validateSelectionCompleteness;
 qctWindow.qctEvaluateMukayeseSelectionCompleteness =
   evaluateMukayeseSelectionCompleteness;
@@ -3513,7 +4960,9 @@ document.addEventListener("DOMContentLoaded", () => {
   }
 
   mountQctAppIntoShadow();
+  loadDemoColWidthOverrides();
   columnStickyEnabled = readColumnStickyPreference();
+  hiddenMaterialCols = readHiddenMaterialCols();
 
   if (typeof window !== "undefined") {
     lastBreakpointWasMobile = window.innerWidth <= MOBILE_MAX_WIDTH;
@@ -3527,16 +4976,19 @@ document.addEventListener("DOMContentLoaded", () => {
     attachRootListeners(root);
     attachContextMenuActions();
   }
+  attachFilterBarListeners();
+  syncFilterBarUi();
   initTeklifGrupNoInput();
+  initSessionMetaInputs();
+  initSatinAlmaYontemiControl();
   syncHeaderDetailsOpen();
   syncCurrencyDetailsOpen();
   renderCurrencySelectors();
   syncCurrencyButtonActive();
   updateCurrencySummaryLabel();
+  applyOptimalSelectionBySatinAlmaYontemi();
   renderTable();
   updateSelectedTotal();
-
-  /** content-visibility / scroll sonrası şerit yüksekliği */
   let cardRibbonScrollRaf = 0;
   window.addEventListener(
     "scroll",
@@ -3574,6 +5026,8 @@ document.addEventListener("DOMContentLoaded", () => {
         }
         syncColumnStickyState();
         syncRowColgroup();
+        syncColumnColgroup();
+        syncMaterialColumnStickyLayout();
         syncHeaderDetailsOpen();
         syncCurrencyDetailsOpen();
         updateCurrencyRateDisplay();

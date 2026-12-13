@@ -3,7 +3,7 @@
  * API: POST /api/export/siparis-pdf-base64 (Purchasing.Api)
  *
  * Kalemler: app.ts içindeki `purchasingItemsRaw` id 1–5 ile uyumlu (ilk teklif birim fiyatı).
- * Logo: ./assets/kentim-logo.png (import.meta.url ile yüklenir).
+ * Logo alanı boş bırakılır; repoda kurum logosu yoktur.
  */
 const SIPARIS_DEV_LINES_FROM_MUKAYESE = [
     {
@@ -107,26 +107,6 @@ function getSiparisPdfBase64Url() {
     const origin = (w.__QCT_EXPORT_API_ORIGIN__?.trim() || "http://localhost:5000").replace(/\/+$/, "");
     return `${origin}/api/export/siparis-pdf-base64`;
 }
-function getKentimLogoUrl() {
-    return new URL("./assets/kentim-logo.png", import.meta.url).href;
-}
-async function fetchAsDataUrl(url) {
-    try {
-        const res = await fetch(url);
-        if (!res.ok)
-            return null;
-        const blob = await res.blob();
-        return await new Promise((resolve, reject) => {
-            const r = new FileReader();
-            r.onload = () => resolve(typeof r.result === "string" ? r.result : "");
-            r.onerror = () => reject(new Error("FileReader"));
-            r.readAsDataURL(blob);
-        });
-    }
-    catch {
-        return null;
-    }
-}
 /** `?siparis=1` veya `?mode=siparis` */
 export function siparisFormDevModeFromLocation() {
     if (typeof window === "undefined")
@@ -222,12 +202,12 @@ function applyMukayeseDefaults(wrap, tbody) {
     wrap.querySelector('[data-siparis-field="siparisNo"]').value = "SIP.19042026.0034";
     wrap.querySelector('[data-siparis-field="documentDate"]').value = "2026-04-19";
     wrap.querySelector('[data-siparis-field="teklifNo"]').value = "TKF.13042026.0032";
-    wrap.querySelector('[data-siparis-field="firmaKod"]').value = "KB-001";
-    wrap.querySelector('[data-siparis-field="firmaAd"]').value = "KENTİM BİLİŞİM A.Ş.";
+    wrap.querySelector('[data-siparis-field="firmaKod"]').value = "FRM-001";
+    wrap.querySelector('[data-siparis-field="firmaAd"]').value = "Örnek Kurum A.Ş.";
     wrap.querySelector('[data-siparis-field="firmaYetkili"]').value =
-        "Satın Alma · satinalma@kentim.example";
+        "Satın Alma · satin.alma@example.com";
     wrap.querySelector('[data-siparis-field="genelAciklama"]').value =
-        "Mukayese örnek verisinden (app.ts purchasingItemsRaw, id 1–5) otomatik doldurulmuş 5 kalem. Logo: assets/kentim-logo.png";
+        "Mukayese örnek verisinden otomatik doldurulmuş 5 kalem.";
     wrap.querySelector('[data-siparis-field="sabitMetin"]').value =
         DEFAULT_SABIT_METIN;
     tbody.innerHTML = tbodyHtmlFromMukayese();
@@ -239,7 +219,7 @@ export function mountSiparisFormDev(host) {
     const wrap = document.createElement("div");
     wrap.innerHTML = `
 <h2 style="margin:0 0 8px">Sipariş PDF — yerel test <small style="font-weight:400;color:#666">(?siparis=1)</small></h2>
-<p style="margin:0 0 12px;color:#444;font-size:13px">API: <code>${getSiparisPdfBase64Url()}</code> · Logo: <code>${getKentimLogoUrl()}</code></p>
+<p style="margin:0 0 12px;color:#444;font-size:13px">API: <code>${getSiparisPdfBase64Url()}</code></p>
 
 <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:12px">
   <label>Sipariş No <input type="text" data-siparis-field="siparisNo" style="width:100%"/></label>
@@ -269,7 +249,7 @@ export function mountSiparisFormDev(host) {
 </table>
 <p style="margin:8px 0">
   <button type="button" id="siparisDevAddRow" style="margin-right:8px">Satır ekle</button>
-  <button type="button" id="siparisDevFillSample">Veriyi / logoyu yenile</button>
+  <button type="button" id="siparisDevFillSample">Örnek veriyi yenile</button>
 </p>
 <p style="margin:12px 0">
   <button type="button" id="siparisDevPdfBtn" style="padding:8px 16px;font-weight:600">PDF indir (API → base64)</button>
@@ -281,30 +261,16 @@ export function mountSiparisFormDev(host) {
     const logoInput = wrap.querySelector('[data-siparis-field="logoBase64"]');
     const status = wrap.querySelector("#siparisDevStatus");
     applyMukayeseDefaults(wrap, tbody);
-    void (async () => {
-        status.textContent = "Logo yükleniyor…";
-        const dataUrl = await fetchAsDataUrl(getKentimLogoUrl());
-        if (dataUrl) {
-            logoInput.value = dataUrl;
-            logoInput.placeholder = "Kentim logo yüklendi";
-            status.textContent = "Hazır — PDF indirebilirsiniz.";
-        }
-        else {
-            logoInput.placeholder = "Logo yüklenemedi; assets/kentim-logo.png yolunu kontrol edin";
-            status.textContent = "Logo yüklenemedi (CORS veya dosya yolu).";
-        }
-    })();
+    logoInput.value = "";
+    logoInput.placeholder = "İsteğe bağlı data URL";
+    status.textContent = "Hazır — PDF indirebilirsiniz.";
     wrap.querySelector("#siparisDevAddRow")?.addEventListener("click", () => {
         tbody.insertAdjacentHTML("beforeend", defaultEmptyLineRow());
     });
     wrap.querySelector("#siparisDevFillSample")?.addEventListener("click", () => {
         applyMukayeseDefaults(wrap, tbody);
-        void (async () => {
-            const dataUrl = await fetchAsDataUrl(getKentimLogoUrl());
-            if (dataUrl)
-                logoInput.value = dataUrl;
-            status.textContent = "Mukayese verisi + logo yenilendi.";
-        })();
+        logoInput.value = "";
+        status.textContent = "Örnek veri yenilendi.";
     });
     wrap.querySelector("#siparisDevPdfBtn")?.addEventListener("click", async () => {
         status.textContent = "İstek gönderiliyor…";

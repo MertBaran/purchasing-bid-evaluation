@@ -1,4 +1,4 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="tr">
   <head>
     <meta charset="UTF-8" />
@@ -11,63 +11,257 @@
       href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Outfit:wght@500;600;700&display=swap"
       rel="stylesheet"
     />
-    <link rel="stylesheet" href="realcss.css?v=app-2026-04-09" />
+    <link rel="stylesheet" href="realcss.css?v=app-2026-06-24-unit-date" />
   </head>
   <body class="qct-page">
     <div id="qctAppHost" class="qct-app-host"></div>
     <template id="qctAppContent">
-    <div
-      class="qct-teklif-grup-bar qct-no-print"
-      aria-label="Teklif grup numarası"
-    >
-      <button
-        type="button"
-        class="qct-btn qct-btn-secondary qct-teklif-grup-bar__save"
-        data-action="check-selection-completeness"
-        title="Before save: tüm teklifli kalemlerde firma seçimi var mı?"
+      <div
+        class="qct-teklif-grup-bar qct-no-print"
+        aria-label="Teklif grup numarası"
       >
-        Kaydet
-      </button>
-      <label class="qct-teklif-grup-bar__label" for="qctTeklifGrupNoInput"
-        >Teklif Grup no</label
+        <button
+          type="button"
+          class="qct-btn qct-btn-secondary qct-teklif-grup-bar__save"
+          data-action="check-selection-completeness"
+          title="Before save: tüm teklifli kalemlerde firma seçimi var mı?"
+        >
+          Kaydet
+        </button>
+        <label class="qct-teklif-grup-bar__label" for="qctTeklifGrupNoInput"
+          >Teklif Grup no</label
+        >
+        <input
+          type="text"
+          id="qctTeklifGrupNoInput"
+          class="qct-teklif-grup-bar__input"
+          name="teklifGrupNo"
+          spellcheck="false"
+          autocomplete="off"
+          maxlength="220"
+          value="TG-2026-001"
+          aria-describedby="qctTeklifGrupNoHint"
+        />
+        <span id="qctTeklifGrupNoHint" class="qct-visually-hidden"
+          >Dışa aktarma ve dosya adlarında kullanılır.</span
+        >
+        <label
+          class="qct-teklif-grup-bar__label"
+          for="qctDegerlendirmeBelgeNoInput"
+          >Değerlendirme Belge No</label
+        >
+        <input
+          type="text"
+          id="qctDegerlendirmeBelgeNoInput"
+          class="qct-teklif-grup-bar__input qct-teklif-grup-bar__input--belge"
+          name="degerlendirmeBelgeNo"
+          spellcheck="false"
+          autocomplete="off"
+          maxlength="120"
+          value="TKFD.24062026.0001"
+        />
+        <label class="qct-teklif-grup-bar__label" for="qctKikMaddesiInput"
+          >KİK Maddesi</label
+        >
+        <input
+          type="text"
+          id="qctKikMaddesiInput"
+          class="qct-teklif-grup-bar__input qct-teklif-grup-bar__input--kik"
+          name="kikMaddesi"
+          spellcheck="false"
+          autocomplete="off"
+          maxlength="32"
+          value="22/z"
+        />
+        <fieldset
+          class="qct-teklif-grup-bar__satin-alma qct-no-print"
+          aria-label="Satın alma yöntemi (yerel simülasyon)"
+        >
+          <legend class="qct-teklif-grup-bar__label">Satın alma yöntemi</legend>
+          <label class="qct-teklif-grup-bar__radio">
+            <input
+              type="radio"
+              name="qctSatinAlmaYontemi"
+              value="KISMI"
+              checked
+            />
+            Kısmi
+          </label>
+          <label class="qct-teklif-grup-bar__radio">
+            <input type="radio" name="qctSatinAlmaYontemi" value="GENEL" />
+            Genel
+          </label>
+        </fieldset>
+      </div>
+      <div
+        class="qct-wrapper"
+        data-qct-root="1"
+        data-view-mode="column"
+        data-mobile="0"
+        data-teklif-grup-no="TG-2026-001"
+        data-degerlendirme-belge-no="TKFD.24062026.0001"
+        data-kik-maddesi="22/z"
       >
-      <input
-        type="text"
-        id="qctTeklifGrupNoInput"
-        class="qct-teklif-grup-bar__input"
-        name="teklifGrupNo"
-        spellcheck="false"
-        autocomplete="off"
-        maxlength="120"
-        value="TG-2026-001"
-        aria-describedby="qctTeklifGrupNoHint"
-      />
-      <span id="qctTeklifGrupNoHint" class="qct-visually-hidden"
-        >Dışa aktarma ve dosya adlarında kullanılır.</span
-      >
-    </div>
-    <div
-      class="qct-wrapper"
-      data-qct-root="1"
-      data-view-mode="column"
-      data-mobile="0"
-      data-teklif-grup-no="TG-2026-001"
-    >
-      <div class="qct-card">
-        <div class="qct-header">
-          <div class="qct-header-top">
-            <div class="qct-header-brand">
-              <h1 class="qct-title">Teklif Mukayese</h1>
+        <div class="qct-card">
+          <div class="qct-header">
+            <div class="qct-header-top">
+              <div class="qct-header-brand">
+                <h1 class="qct-title">Teklif Mukayese</h1>
+                <button
+                  type="button"
+                  class="qct-btn qct-btn-secondary qct-card-collapse-all-toggle qct-card-collapse-all-toggle--header qct-no-print"
+                  data-action="toggle-all-item-cards"
+                  aria-label="Tümünü daralt"
+                >
+                  Tümünü daralt
+                </button>
+                <div
+                  class="qct-price-legend qct-price-legend--header qct-no-print"
+                  role="group"
+                  aria-label="Birim fiyat renkleri"
+                >
+                  <span class="qct-price-legend__item">
+                    <span
+                      class="qct-price-legend__swatch qct-price-legend__swatch--min"
+                      aria-hidden="true"
+                    ></span>
+                    <span>En düşük</span>
+                  </span>
+                  <span class="qct-price-legend__item">
+                    <span
+                      class="qct-price-legend__swatch qct-price-legend__swatch--max"
+                      aria-hidden="true"
+                    ></span>
+                    <span>En yüksek</span>
+                  </span>
+                </div>
+              </div>
+
+              <details class="qct-header-details qct-no-print">
+                <summary
+                  class="qct-header-details__summary"
+                  aria-label="Görünüm ve İşlemler panelini göster veya gizle"
+                >
+                  Görünüm ve İşlemler
+                </summary>
+                <div class="qct-header-actions">
+                  <div class="qct-header-actions__views">
+                    <button
+                      type="button"
+                      class="qct-btn qct-btn-secondary active"
+                      data-action="set-view-mode"
+                      data-view-mode="column"
+                    >
+                      Kolon Görünümü
+                    </button>
+
+                    <button
+                      type="button"
+                      class="qct-btn qct-btn-secondary"
+                      data-action="set-view-mode"
+                      data-view-mode="row"
+                    >
+                      Satır Görünümü
+                    </button>
+
+                    <button
+                      type="button"
+                      class="qct-btn qct-btn-secondary"
+                      data-action="set-view-mode"
+                      data-view-mode="card"
+                    >
+                      Kart Görünümü
+                    </button>
+                  </div>
+
+                  <div class="qct-download-group qct-no-print">
+                    <details class="qct-download-menu">
+                      <summary
+                        class="qct-btn qct-btn-download"
+                        title="Kolon veya kart düzeninde dışa aktarma seçeneklerini açar"
+                      >
+                        İndirme Seçenekleri
+                      </summary>
+                      <div class="qct-download-menu__panel" role="menu">
+                        <button
+                          type="button"
+                          class="qct-download-menu__item"
+                          data-action="export-format"
+                          data-format="xlsx"
+                          role="menuitem"
+                          title="Kolon görünümündeki geniş tablo yapısında Excel (XLSX) indirir"
+                        >
+                          XLSX
+                        </button>
+                        <button
+                          type="button"
+                          class="qct-download-menu__item"
+                          data-action="export-format"
+                          data-format="pdf"
+                          role="menuitem"
+                          title="Kart görünümündeki kalem kartları ve teklif blokları yapısında PDF indirir"
+                        >
+                          PDF
+                        </button>
+                        <button
+                          type="button"
+                          class="qct-download-menu__item"
+                          data-action="export-format"
+                          data-format="docx"
+                          role="menuitem"
+                          title="Düzenlenebilir Word (DOCX): tablo ve karar özeti; Excel ile aynı veri"
+                        >
+                          Word
+                        </button>
+                      </div>
+                    </details>
+                    <button
+                      type="button"
+                      class="qct-btn qct-btn-print"
+                      data-action="print-page"
+                      title="İndirilen PDF ile aynı belgeyi sunucuda üretir ve yazdırır"
+                    >
+                      Yazdır
+                    </button>
+                  </div>
+
+                  <button
+                    type="button"
+                    class="qct-btn qct-btn-primary qct-hidden"
+                    data-action="start-order"
+                  >
+                    Sipariş Süreçlerini Başlat
+                  </button>
+                </div>
+              </details>
+            </div>
+          </div>
+
+          <div class="qct-table-container">
+            <div
+              id="qctFilterBar"
+              class="qct-filter-bar qct-no-print"
+              role="search"
+              aria-label="Malzeme detaylarında ara"
+            >
+              <input
+                type="search"
+                id="qctFilterSearch"
+                class="qct-filter-search"
+                placeholder="Malzeme Detaylarında ara"
+                autocomplete="off"
+                enterkeyhint="search"
+              />
               <button
                 type="button"
-                class="qct-btn qct-btn-secondary qct-card-collapse-all-toggle qct-card-collapse-all-toggle--header qct-no-print"
+                class="qct-btn qct-btn-secondary qct-card-collapse-all-toggle qct-card-collapse-all-toggle--above qct-no-print"
                 data-action="toggle-all-item-cards"
                 aria-label="Tümünü daralt"
               >
                 Tümünü daralt
               </button>
               <div
-                class="qct-price-legend qct-price-legend--header qct-no-print"
+                class="qct-price-legend qct-price-legend--above-table"
                 role="group"
                 aria-label="Birim fiyat renkleri"
               >
@@ -87,264 +281,99 @@
                 </span>
               </div>
             </div>
-
-            <details class="qct-header-details qct-no-print">
-              <summary
-                class="qct-header-details__summary"
-                aria-label="Görünüm ve İşlemler panelini göster veya gizle"
-              >
-                Görünüm ve İşlemler
-              </summary>
-              <div class="qct-header-actions">
-                <div class="qct-header-actions__views">
-                  <button
-                    type="button"
-                    class="qct-btn qct-btn-secondary active"
-                    data-action="set-view-mode"
-                    data-view-mode="column"
-                  >
-                    Kolon Görünümü
-                  </button>
-
-                  <button
-                    type="button"
-                    class="qct-btn qct-btn-secondary"
-                    data-action="set-view-mode"
-                    data-view-mode="row"
-                  >
-                    Satır Görünümü
-                  </button>
-
-                  <button
-                    type="button"
-                    class="qct-btn qct-btn-secondary"
-                    data-action="set-view-mode"
-                    data-view-mode="card"
-                  >
-                    Kart Görünümü
-                  </button>
-                </div>
-
-                <div class="qct-download-group qct-no-print">
-                  <details class="qct-download-menu">
-                    <summary
-                      class="qct-btn qct-btn-download"
-                      title="Kolon veya kart düzeninde dışa aktarma seçeneklerini açar"
-                    >
-                      İndirme Seçenekleri
-                    </summary>
-                    <div class="qct-download-menu__panel" role="menu">
-                      <button
-                        type="button"
-                        class="qct-download-menu__item"
-                        data-action="export-format"
-                        data-format="xlsx"
-                        role="menuitem"
-                        title="Kolon görünümündeki geniş tablo yapısında Excel (XLSX) indirir"
-                      >
-                        XLSX
-                      </button>
-                      <button
-                        type="button"
-                        class="qct-download-menu__item"
-                        data-action="export-format"
-                        data-format="pdf"
-                        role="menuitem"
-                        title="Kart görünümündeki kalem kartları ve teklif blokları yapısında PDF indirir"
-                      >
-                        PDF
-                      </button>
-                      <button
-                        type="button"
-                        class="qct-download-menu__item"
-                        data-action="export-format"
-                        data-format="docx"
-                        role="menuitem"
-                        title="Düzenlenebilir Word (DOCX): tablo ve karar özeti; Excel ile aynı veri"
-                      >
-                        Word
-                      </button>
-                    </div>
-                  </details>
-                  <button
-                    type="button"
-                    class="qct-btn qct-btn-primary"
-                    data-action="generate-link"
-                  >
-                    Link Üret
-                  </button>
-                  <button
-                    type="button"
-                    class="qct-btn qct-btn-print"
-                    data-action="print-page"
-                    title="İndirilen PDF ile aynı belgeyi sunucuda üretir ve yazdırır"
-                  >
-                    Yazdır
-                  </button>
-                </div>
-
-                <button
-                  type="button"
-                  class="qct-btn qct-btn-primary qct-hidden"
-                  data-action="start-order"
-                >
-                  Sipariş Süreçlerini Başlat
-                </button>
-              </div>
-            </details>
-          </div>
-        </div>
-
-        <div class="qct-table-container">
-          <div class="qct-legend-above-toolbar qct-no-print">
-            <button
-              type="button"
-              class="qct-btn qct-btn-secondary qct-card-collapse-all-toggle qct-card-collapse-all-toggle--above qct-no-print"
-              data-action="toggle-all-item-cards"
-              aria-label="Tümünü daralt"
-            >
-              Tümünü daralt
-            </button>
-            <div
-              class="qct-price-legend qct-price-legend--above-table"
-              role="group"
-              aria-label="Birim fiyat renkleri"
-            >
-              <span class="qct-price-legend__item">
-                <span
-                  class="qct-price-legend__swatch qct-price-legend__swatch--min"
-                  aria-hidden="true"
-                ></span>
-                <span>En düşük</span>
-              </span>
-              <span class="qct-price-legend__item">
-                <span
-                  class="qct-price-legend__swatch qct-price-legend__swatch--max"
-                  aria-hidden="true"
-                ></span>
-                <span>En yüksek</span>
-              </span>
+            <div class="qct-table-scroll">
+              <table class="qct-table">
+                <thead id="tableHead"></thead>
+                <tbody id="tableBody"></tbody>
+              </table>
             </div>
+            <div
+              id="qctMobileRowCards"
+              class="qct-mobile-cards qct-mobile-cards--row"
+              hidden
+            ></div>
           </div>
-          <div class="qct-table-scroll">
-            <table class="qct-table">
-              <thead id="tableHead"></thead>
-              <tbody id="tableBody"></tbody>
-            </table>
-          </div>
-          <div
-            id="qctMobileRowCards"
-            class="qct-mobile-cards qct-mobile-cards--row"
-            hidden
-          ></div>
-        </div>
 
-        <div class="qct-footer">
-          <div class="qct-footer-content">
-            <details class="qct-currency-details">
-              <summary
-                class="qct-currency-details__summary"
-                aria-label="Para birimini seç"
-              >
-                <span class="qct-currency-details__summary-inner">
-                  <span class="qct-currency-details__summary-text">Para birimi</span>
-                  <span
-                    class="qct-currency-details__summary-current"
-                    id="qctCurrencySummaryCurrent"
-                  >-</span>
-                </span>
-              </summary>
-              <div class="qct-currency-details__body">
-                <span class="qct-footer-label qct-currency-details__desktop-label">Para Birimi:</span>
-                <div class="qct-currency-buttons"></div>
-                <span
-                  id="qctCurrencyRateDesktop"
-                  class="qct-currency-rate qct-currency-rate--desktop"
-                  aria-live="polite"
-                  hidden
-                ></span>
-              </div>
-            </details>
-
-            <fieldset class="qct-currency-mobile-field qct-no-print">
-              <legend class="qct-footer-field-legend">Para birimi</legend>
-              <details class="qct-currency-mobile">
+          <div class="qct-footer">
+            <div class="qct-footer-content">
+              <details class="qct-currency-details">
                 <summary
-                  class="qct-currency-select qct-currency-select--mobile"
-                  aria-label="Para birimi"
+                  class="qct-currency-details__summary"
+                  aria-label="Para birimini seç"
                 >
-                  <span class="qct-currency-mobile__summary-stack">
-                    <span id="qctCurrencyMobileLabel">-</span>
+                  <span class="qct-currency-details__summary-inner">
+                    <span class="qct-currency-details__summary-text"
+                      >Para birimi</span
+                    >
                     <span
-                      id="qctCurrencyRateMobile"
-                      class="qct-currency-rate qct-currency-rate--mobile"
-                      aria-live="polite"
-                      hidden
-                    ></span>
+                      class="qct-currency-details__summary-current"
+                      id="qctCurrencySummaryCurrent"
+                      >-</span
+                    >
                   </span>
                 </summary>
-                <div class="qct-currency-mobile__panel" role="group" aria-label="Para birimi seçenekleri"></div>
+                <div class="qct-currency-details__body">
+                  <span
+                    class="qct-footer-label qct-currency-details__desktop-label"
+                    >Para Birimi:</span
+                  >
+                  <div class="qct-currency-buttons"></div>
+                  <span
+                    id="qctCurrencyRateDesktop"
+                    class="qct-currency-rate qct-currency-rate--desktop"
+                    aria-live="polite"
+                    hidden
+                  ></span>
+                </div>
               </details>
-            </fieldset>
 
-            <fieldset class="qct-selected-total-box">
-              <legend class="qct-footer-field-legend qct-selected-total-legend">
-                SEÇİLENLER TOPLAMI
-              </legend>
-              <span class="qct-selected-total-caption" aria-hidden="true"
-                >SEÇİLENLER TOPLAMI</span
-              >
-              <span id="selectedTotal" class="qct-selected-total">-</span>
-            </fieldset>
+              <fieldset class="qct-currency-mobile-field qct-no-print">
+                <legend class="qct-footer-field-legend">Para birimi</legend>
+                <details class="qct-currency-mobile">
+                  <summary
+                    class="qct-currency-select qct-currency-select--mobile"
+                    aria-label="Para birimi"
+                  >
+                    <span class="qct-currency-mobile__summary-stack">
+                      <span id="qctCurrencyMobileLabel">-</span>
+                      <span
+                        id="qctCurrencyRateMobile"
+                        class="qct-currency-rate qct-currency-rate--mobile"
+                        aria-live="polite"
+                        hidden
+                      ></span>
+                    </span>
+                  </summary>
+                  <div
+                    class="qct-currency-mobile__panel"
+                    role="group"
+                    aria-label="Para birimi seçenekleri"
+                  ></div>
+                </details>
+              </fieldset>
+
+              <fieldset class="qct-selected-total-box">
+                <legend
+                  class="qct-footer-field-legend qct-selected-total-legend"
+                >
+                  SEÇİLENLER TOPLAMI
+                </legend>
+                <span class="qct-selected-total-caption" aria-hidden="true"
+                  >SEÇİLENLER TOPLAMI</span
+                >
+                <span id="selectedTotal" class="qct-selected-total">-</span>
+              </fieldset>
+            </div>
           </div>
         </div>
+        <div
+          id="qctContextMenu"
+          class="qct-context-menu qct-hidden qct-no-print"
+        ></div>
       </div>
-      <div id="qctContextMenu" class="qct-context-menu qct-hidden qct-no-print">
-        <button
-          type="button"
-          class="qct-context-menu-item qct-hidden"
-          data-action="toggle-column-sticky"
-          data-ctx-for="sticky"
-        >
-          Sütunları kaydır
-        </button>
-        <button
-          type="button"
-          class="qct-context-menu-item qct-hidden"
-          data-action="open-malzeme-card"
-          data-ctx-for="item"
-        >
-          Malzeme Kartını görüntüle
-        </button>
-        <button
-          type="button"
-          class="qct-context-menu-item qct-hidden"
-          data-action="open-talep-form"
-          data-ctx-for="item"
-        >
-          Talep(ler)i görüntüle
-        </button>
-        <button
-          type="button"
-          class="qct-context-menu-item qct-hidden"
-          data-action="open-teklif-form"
-          data-ctx-for="quote"
-        >
-          Teklif formunu görüntüle
-        </button>
-        <button
-          type="button"
-          class="qct-context-menu-item qct-hidden"
-          data-action="open-cari-card"
-          data-ctx-for="quote"
-        >
-          Cari kartını görüntüle
-        </button>
-      </div>
-    </div>
     </template>
 
     <!-- Mukayese yerine sipariş PDF test formu: index.html?siparis=1 -->
-    <script type="module" src="app.js"></script>
+    <script type="module" src="app.js?v=2026-06-24-unit-date"></script>
   </body>
 </html>

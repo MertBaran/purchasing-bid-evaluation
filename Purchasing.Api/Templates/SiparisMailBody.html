@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta http-equiv="X-UA-Compatible" content="IE=edge" />
+  <title>Sipariş Belgesi</title>
+</head>
+<body style="margin:0;padding:0;background-color:#f1f5f9;font-family:Segoe UI,Roboto,Helvetica,Arial,sans-serif;color:#1e293b;">
+  <table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%" style="background-color:#f1f5f9;">
+    <tr>
+      <td align="center" style="padding:24px 12px;">
+        <table role="presentation" cellpadding="0" cellspacing="0" border="0" width="600" style="max-width:600px;width:100%;background-color:#ffffff;border:1px solid #e2e8f0;border-radius:8px;overflow:hidden;">
+          <!-- Üst şerit -->
+          <tr>
+            <td style="background-color:#334155;padding:18px 24px;">
+              <div style="font-size:11px;letter-spacing:0.08em;text-transform:uppercase;color:#cbd5e1;margin-bottom:4px;">
+                Satın Alma
+              </div>
+              <div style="font-size:20px;font-weight:700;color:#ffffff;line-height:1.3;">
+                Sipariş Belgesi Bildirimi
+              </div>
+            </td>
+          </tr>
+
+          <!-- Gövde -->
+          <tr>
+            <td style="padding:24px 24px 8px 24px;font-size:15px;line-height:1.55;">
+              <p style="margin:0 0 16px 0;">
+                Sayın <strong>{{VarFirmaYetkiliAdSoyad.Value}}</strong>,
+              </p>
+              <p style="margin:0 0 16px 0;">
+                <strong>{{VarFirmaAdi.Value}}</strong> firması adına düzenlenen sipariş belgesi onaylanmış olup
+                bu e-postanın ekinde <strong>PDF</strong> formatında iletilmiştir.
+                Lütfen ekteki belgeyi inceleyerek teslim ve fatura süreçlerinizi buna göre yürütünüz.
+              </p>
+            </td>
+          </tr>
+
+          <!-- Özet tablo -->
+          <tr>
+            <td style="padding:8px 24px 20px 24px;">
+              <table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%" style="border:1px solid #e2e8f0;border-radius:6px;overflow:hidden;font-size:14px;">
+                <tr>
+                  <td style="padding:10px 14px;background-color:#f8fafc;width:38%;color:#64748b;border-bottom:1px solid #e2e8f0;">Sipariş No</td>
+                  <td style="padding:10px 14px;font-weight:600;border-bottom:1px solid #e2e8f0;">{{VarSiparisNo.Value}}</td>
+                </tr>
+                <!--
+                <tr>
+                  <td style="padding:10px 14px;background-color:#f8fafc;color:#64748b;border-bottom:1px solid #e2e8f0;">Sipariş Tarihi</td>
+                  <td style="padding:10px 14px;border-bottom:1px solid #e2e8f0;">{{VarSiparisTarihi.Text}}</td>
+                </tr>
+                -->
+                <tr>
+                  <td style="padding:10px 14px;background-color:#f8fafc;color:#64748b;border-bottom:1px solid #e2e8f0;">Teslim Tarihi</td>
+                  <td style="padding:10px 14px;border-bottom:1px solid #e2e8f0;">{{VarTeslimTarihi.Text}}</td>
+                </tr>
+                <tr>
+                  <td style="padding:10px 14px;background-color:#f8fafc;color:#64748b;border-bottom:1px solid #e2e8f0;">Teklif No</td>
+                  <td style="padding:10px 14px;border-bottom:1px solid #e2e8f0;">{{VarTeklifNo.Value}}</td>
+                </tr>
+                <!--
+                <tr>
+                  <td style="padding:10px 14px;background-color:#f8fafc;color:#64748b;border-bottom:1px solid #e2e8f0;">Teklif Grup No</td>
+                  <td style="padding:10px 14px;border-bottom:1px solid #e2e8f0;">{{VarTeklifGrupNo.Value}}</td>
+                </tr>
+                <tr>
+                  <td style="padding:10px 14px;background-color:#f8fafc;color:#64748b;border-bottom:1px solid #e2e8f0;">Kalem Sayısı</td>
+                  <td style="padding:10px 14px;border-bottom:1px solid #e2e8f0;">{{VarKalemSayisi.Value}}</td>
+                </tr>
+                -->
+                <tr>
+                  <td style="padding:10px 14px;background-color:#f8fafc;color:#64748b;">Sipariş Tutarı</td>
+                  <td style="padding:10px 14px;font-weight:700;">{{VarGenelToplamTutar.Value}} {{VarGenelParaBirimi.Value}}</td>
+                </tr>
+              </table>
+            </td>
+          </tr>
+
+          <!-- Ek açıklama (boşsa flow tarafında blok kaldırılabilir)
+          <tr>
+            <td style="padding:0 24px 20px 24px;">
+              <div style="padding:12px 14px;background-color:#fffbeb;border:1px solid #fde68a;border-radius:6px;font-size:13px;line-height:1.5;color:#78350f;">
+                <strong>Not:</strong> {{VarGenelAciklama.Value}}
+              </div>
+            </td>
+          </tr>
+          -->
+
+          <!-- Ek hatırlatma -->
+          <tr>
+            <td style="padding:0 24px 24px 24px;font-size:14px;line-height:1.55;">
+              <p style="margin:0 0 12px 0;">
+                Sipariş detayları, birim fiyatlar, teslim koşulları ve varsa satır açıklamaları
+                yalnızca ekteki PDF belgede yer almaktadır.
+              </p>
+              <p style="margin:0;">
+                Sorularınız için bu e-postayı yanıtlayabilir veya Satın Alma birimimizle iletişime geçebilirsiniz.
+              </p>
+            </td>
+          </tr>
+
+          <!-- Alt bilgi -->
+          <tr>
+            <td style="padding:16px 24px;background-color:#f8fafc;border-top:1px solid #e2e8f0;font-size:12px;line-height:1.5;color:#64748b;">
+              <!--
+              <div style="margin-bottom:6px;">
+                <strong style="color:#475569;">{{VarGonderenBirim.Value}}</strong>
+              </div>
+              <div>{{VarGonderenAd.Value}}</div>
+              -->
+              <div style="font-size:11px;color:#94a3b8;">
+                Bu e-posta otomatik olarak oluşturulmuştur. Lütfen sipariş belgesini ekten açınız.
+              </div>
+            </td>
+          </tr>
+        </table>
+      </td>
+    </tr>
+  </table>
+</body>
+</html>

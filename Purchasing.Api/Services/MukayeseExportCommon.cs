@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Linq;
+using System.IO;
 using Purchasing.Api.Models;
 
 namespace Purchasing.Api.Services;
@@ -46,11 +47,13 @@ public static class MukayeseExportCommon
         return s;
     }
 
-    /// <summary>Firma detay tablosu: seçili satırda tutar; seçili değilse gösterilmez.</summary>
+    /// <summary>Firma detay tablosu: seçili satırda ayarlı tutar; seçili değilse teklif toplamı.</summary>
     public static string FormatQuoteRowTotalCell(ExportItem item, ExportQuote q, bool isSelected)
     {
-        if (!isSelected) return "—";
-        return FormatMoney(SelectedAmount(q));
+        if (isSelected)
+            return FormatMoney(SelectedAmount(q));
+        var displayTotal = q.Total > 0 ? q.Total : q.LineTotalAdjusted;
+        return FormatMoney(displayTotal);
     }
 
     public static double EffectiveAlinacak(ExportQuote q) =>
@@ -102,23 +105,111 @@ public static class MukayeseExportCommon
         return DateTime.Now.ToString("dd.MM.yyyy");
     }
 
-    public static string FmtDate(string? s)
+    /// <summary>PDF/Word sayfa üstü: yalnızca değerler (KİK hariç).</summary>
+    public static string FormatDocumentHeaderValuesLine(ExportRequest r)
     {
-        if (string.IsNullOrWhiteSpace(s)) return "—";
-        if (DateTime.TryParse(s, CultureInfo.InvariantCulture,
-                DateTimeStyles.RoundtripKind, out var d))
-        {
-            return d.ToString("dd.MM.yyyy");
-        }
-
-        if (DateTime.TryParse(s, out var d2)) return d2.ToString("dd.MM.yyyy");
-        return s;
+        var belge = string.IsNullOrWhiteSpace(r.DegerlendirmeBelgeNo) ? "—" : r.DegerlendirmeBelgeNo.Trim();
+        var grup = string.IsNullOrWhiteSpace(r.TeklifGrupNo) ? "—" : r.TeklifGrupNo.Trim();
+        var tarih = FormatDocumentHeaderDate(r.DocumentDate);
+        return $"{belge} {grup} {tarih}";
     }
 
-    public static string FmtKdv(string? s)
+    /// <summary>Excel meta satırı ve PDF/Word ilk sayfa başlık altı: etiketli tam satır.</summary>
+    public static string FormatDocumentMetaLine(ExportRequest r)
+    {
+        var belge = string.IsNullOrWhiteSpace(r.DegerlendirmeBelgeNo) ? "—" : r.DegerlendirmeBelgeNo.Trim();
+        var grup = string.IsNullOrWhiteSpace(r.TeklifGrupNo) ? "—" : r.TeklifGrupNo.Trim();
+        var tarih = FormatDocumentHeaderDate(r.DocumentDate);
+        var kik = string.IsNullOrWhiteSpace(r.KikMaddesi) ? "—" : r.KikMaddesi.Trim();
+        return
+            $"Değerlendirme Belge No: {belge}     Teklif Grup No: {grup}     Tarih: {tarih}     KİK Maddesi: {kik}";
+    }
+
+    public static bool TryParseExportDateTime(string? s, out DateTime wallClock)
+    {
+        wallClock = default;
+        if (string.IsNullOrWhiteSpace(s)) return false;
+        var t = s.Trim();
+
+        // SQL: 2026-06-24T08:00:00+03:00 — DateTimeOffset duvar saatini korur (UTC sunucuda kayma olmaz).
+        if (DateTimeOffset.TryParse(t, CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind, out var dto)
+            || DateTimeOffset.TryParse(t, TurkishNumberCulture, DateTimeStyles.None, out dto)
+            || DateTimeOffset.TryParse(t, CultureInfo.InvariantCulture, DateTimeStyles.None, out dto))
+        {
+            wallClock = dto.DateTime;
+            return true;
+        }
+
+        return DateTime.TryParse(t, CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind, out wallClock)
+               || DateTime.TryParse(t, TurkishNumberCulture, DateTimeStyles.None, out wallClock)
+               || DateTime.TryParse(t, CultureInfo.InvariantCulture, DateTimeStyles.None, out wallClock);
+    }
+
+    static bool ExportDateTimeHasClock(string? raw, DateTime dt)
+    {
+        if (!string.IsNullOrWhiteSpace(raw))
+        {
+            var t = raw.Trim();
+            if (t.Contains('T', StringComparison.Ordinal))
+            {
+                var timePart = t[(t.IndexOf('T') + 1)..];
+                var cut = timePart.IndexOfAny(new[] { '+', '-', 'Z' });
+                if (cut > 0)
+                    timePart = timePart[..cut];
+                if (timePart.Contains(':', StringComparison.Ordinal))
+                    return true;
+            }
+
+            if (t.Contains(':', StringComparison.Ordinal))
+                return true;
+        }
+
+        return dt.TimeOfDay.TotalSeconds > 0;
+    }
+
+    /// <summary>Teslim / istenen teslim — saat varsa <c>dd.MM.yyyy HH:mm</c>.</summary>
+    public static string FmtDateTime(string? s)
     {
         if (string.IsNullOrWhiteSpace(s)) return "—";
+        if (TryParseExportDateTime(s, out var d))
+        {
+            return ExportDateTimeHasClock(s, d)
+                ? d.ToString("dd.MM.yyyy HH:mm", TurkishNumberCulture)
+                : d.ToString("dd.MM.yyyy", TurkishNumberCulture);
+        }
+
         return s.Trim();
+    }
+
+    /// <summary>Geri uyumluluk — termin alanları için <see cref="FmtDateTime"/>.</summary>
+    public static string FmtDate(string? s) => FmtDateTime(s);
+
+    /// <summary>PDF tablo hücresi — saat varsa tarih ve saat ayrı satırda.</summary>
+    public static string FmtDatePdfCell(string? s)
+    {
+        if (string.IsNullOrWhiteSpace(s)) return "—";
+        if (TryParseExportDateTime(s, out var d))
+        {
+            if (ExportDateTimeHasClock(s, d))
+            {
+                return d.ToString("dd.MM.yyyy", TurkishNumberCulture) + "\n" +
+                       d.ToString("HH:mm", TurkishNumberCulture);
+            }
+
+            return d.ToString("dd.MM.yyyy", TurkishNumberCulture);
+        }
+
+        return s.Trim();
+    }
+
+    /// <summary>Yüzde işareti yalnızca kolon başlığında; hücrede sayı.</summary>
+    public static string FmtKdv(string? s)
+    {
+        var n = TryParseKdvPercent(s);
+        if (n.HasValue)
+            return n.Value.ToString("0.##", TurkishNumberCulture);
+        if (string.IsNullOrWhiteSpace(s)) return "—";
+        return s.Trim().Replace("%", "", StringComparison.Ordinal).Trim();
     }
 
     /// <summary>Yüzde işareti yalnızca kolon başlığında; hücrede yalnızca sayı.</summary>
@@ -228,6 +319,27 @@ public static class MukayeseExportCommon
         return "—";
     }
 
+    /// <summary>Excel Karar Özeti: çoklu talep no alt alta.</summary>
+    public static string DisplayRequestNumbersExcel(ExportItem item)
+    {
+        if (item.RequestNumbersList is { Count: > 0 })
+        {
+            var parts = item.RequestNumbersList
+                .Where(s => !string.IsNullOrWhiteSpace(s))
+                .Select(s => s.Trim())
+                .ToList();
+            if (parts.Count > 0)
+                return string.Join(Environment.NewLine, parts);
+        }
+
+        if (!string.IsNullOrWhiteSpace(item.RequestNumbers))
+            return item.RequestNumbers.Trim();
+        return "—";
+    }
+
+    public static string DisplayJustificationExcel(ExportItem item) =>
+        string.IsNullOrWhiteSpace(item.Justification) ? "—" : item.Justification.Trim();
+
     public static string DisplayJustification(ExportItem item) =>
         string.IsNullOrWhiteSpace(item.Justification) ? PdfPlaceholderLoremParagraph : item.Justification.Trim();
 
@@ -273,4 +385,221 @@ public static class MukayeseExportCommon
     public static int CountDistinctSuppliersWithValidQuotes(ExportRequest r) =>
         r.Items.SelectMany(i => i.Quotes).Where(q => q.TeklifMiktari > 0).Select(q => q.SupplierId).Distinct()
             .Count();
+
+    /// <summary>Seçim yapılmış benzersiz firma sayısı (Karar Özeti “geçerli teklif sayısı”).</summary>
+    public static int CountDistinctSelectedSuppliers(ExportRequest r)
+    {
+        var ids = new HashSet<int>();
+        foreach (var item in r.Items)
+        {
+            if (item.SupplierAllocations is { Count: > 0 } alloc)
+            {
+                foreach (var a in alloc)
+                    ids.Add(a.SupplierId);
+            }
+            else if (item.SelectedSupplierId.HasValue)
+                ids.Add(item.SelectedSupplierId.Value);
+        }
+
+        return ids.Count;
+    }
+
+    /// <summary>Fiyat araştırma tablosu satırı.</summary>
+    public sealed class FiyatArastirmaSupplierRow
+    {
+        public int SupplierId { get; init; }
+        public string SupplierDisplay { get; init; } = "";
+        public double TotalAmount { get; init; }
+    }
+
+    /// <summary>Tüm teklif veren firmalar ve teklif toplamları (tablo için).</summary>
+    public static List<FiyatArastirmaSupplierRow> EnumerateAllSupplierTotals(ExportRequest r)
+    {
+        return r.Items
+            .SelectMany(i => i.Quotes)
+            .GroupBy(q => q.SupplierId)
+            .Select(g =>
+            {
+                var rep = g.First();
+                double sum = 0;
+                foreach (var item in r.Items)
+                {
+                    var q = item.Quotes.FirstOrDefault(x => x.SupplierId == g.Key);
+                    if (q != null)
+                        sum += q.Total > 0 ? q.Total : q.LineTotalAdjusted;
+                }
+
+                return new FiyatArastirmaSupplierRow
+                {
+                    SupplierId = g.Key,
+                    SupplierDisplay = FormatCariAdiKodu(rep),
+                    TotalAmount = sum,
+                };
+            })
+            .OrderBy(x => x.TotalAmount)
+            .ThenBy(x => x.SupplierDisplay, StringComparer.CurrentCultureIgnoreCase)
+            .ToList();
+    }
+
+    /// <summary>Seçilen firmalar ve seçili tutar toplamları.</summary>
+    public static List<FiyatArastirmaSupplierRow> EnumerateSelectedSupplierTotals(ExportRequest r) =>
+        EnumerateSelectedItemQuotes(r)
+            .GroupBy(x => x.Quote.SupplierId)
+            .Select(g => new FiyatArastirmaSupplierRow
+            {
+                SupplierId = g.Key,
+                SupplierDisplay = FormatCariAdiKodu(g.First().Quote),
+                TotalAmount = SelectedTotalForSupplier(r, g.Key),
+            })
+            .OrderBy(x => x.TotalAmount)
+            .ThenBy(x => x.SupplierDisplay, StringComparer.CurrentCultureIgnoreCase)
+            .ToList();
+
+    /// <summary>ONAY BELGESİ — firmadan alınacak kalemler: <c>Malzeme - TeknikTanim</c>; <c>; </c> ile.</summary>
+    public static string BuildIsinAdiForSupplier(ExportRequest request, int supplierId)
+    {
+        var parts = new List<string>();
+        foreach (var pair in EnumerateSelectedItemQuotes(request))
+        {
+            if (pair.Quote.SupplierId != supplierId)
+                continue;
+            var material = (pair.Item.Material ?? "").Trim();
+            var tech = (pair.Item.TechnicalDesc ?? "").Trim();
+            if (string.IsNullOrEmpty(material) && string.IsNullOrEmpty(tech))
+                continue;
+            parts.Add(string.IsNullOrEmpty(tech)
+                ? material
+                : string.IsNullOrEmpty(material)
+                    ? tech
+                    : $"{material} - {tech}");
+        }
+
+        return parts.Count == 0 ? "" : string.Join("; ", parts);
+    }
+
+    /// <summary>ONAY BELGESİ — firmaya ait kalemlerin tahmini fiyat toplamı; hiçbiri yoksa null.</summary>
+    public static double? SumEstimatedPriceForSupplier(ExportRequest request, int supplierId)
+    {
+        double sum = 0;
+        var any = false;
+        foreach (var pair in EnumerateSelectedItemQuotes(request))
+        {
+            if (pair.Quote.SupplierId != supplierId)
+                continue;
+            if (!pair.Item.EstimatedPrice.HasValue)
+                continue;
+            any = true;
+            sum += pair.Item.EstimatedPrice.Value;
+        }
+
+        return any ? sum : null;
+    }
+
+    /// <summary>ONAY BELGESİ — firmaya ait kalemlerin gerekçe birleşimi.</summary>
+    public static string JoinJustificationsForSupplier(ExportRequest request, int supplierId)
+    {
+        var parts = new List<string>();
+        var seen = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var pair in EnumerateSelectedItemQuotes(request))
+        {
+            if (pair.Quote.SupplierId != supplierId)
+                continue;
+            if (string.IsNullOrWhiteSpace(pair.Item.Justification))
+                continue;
+            var j = pair.Item.Justification.Trim();
+            if (IsPlaceholderJustification(j))
+                continue;
+            if (!seen.Add(j))
+                continue;
+            parts.Add(j);
+        }
+
+        return parts.Count == 0 ? "" : string.Join("; ", parts);
+    }
+
+    static bool IsPlaceholderJustification(string value) =>
+        value == "-" || value == "—";
+
+    /// <summary>ONAY BELGESİ — Belge Tarih ve Sayısı satırı; çok firmada <c>{docNo}-{sıra}</c>.</summary>
+    public static string FormatOnayBelgesiSayisi(string? docNo, int firmIndex, int totalFirms)
+    {
+        var baseNo = docNo?.Trim();
+        if (string.IsNullOrEmpty(baseNo))
+            return "";
+        if (totalFirms <= 1)
+            return baseNo;
+        return $"{baseNo}-{firmIndex}";
+    }
+
+    public static string FormatAmountWithCurrency(ExportRequest r, double amount)
+    {
+        var suffix = string.IsNullOrWhiteSpace(r.Currency) ? "" : r.Currency.Trim();
+        if (string.IsNullOrEmpty(suffix))
+        {
+            var sym = (r.CurrencySymbol ?? "").Trim();
+            foreach (var c in sym)
+            {
+                if (c > 127)
+                {
+                    suffix = string.IsNullOrEmpty(r.Currency) ? sym : r.Currency;
+                    break;
+                }
+            }
+
+            if (string.IsNullOrEmpty(suffix))
+                suffix = sym;
+        }
+
+        return string.IsNullOrEmpty(suffix)
+            ? FormatMoney(amount)
+            : $"{FormatMoney(amount)} {suffix}";
+    }
+
+    public static string FormatOptionalAmountWithCurrency(ExportRequest r, double? amount) =>
+        amount.HasValue ? FormatAmountWithCurrency(r, amount.Value) : "";
+
+    /// <summary>RadioList YES/NO veya Evet/Hayır → görünen metin; boşsa boş.</summary>
+    public static string FormatYesNoDisplay(string? value)
+    {
+        if (string.IsNullOrWhiteSpace(value))
+            return "";
+
+        var v = value.Trim();
+        if (v.Equals("YES", StringComparison.OrdinalIgnoreCase)
+            || v.Equals("true", StringComparison.OrdinalIgnoreCase)
+            || v.Equals("Evet", StringComparison.OrdinalIgnoreCase))
+            return "Evet";
+        if (v.Equals("NO", StringComparison.OrdinalIgnoreCase)
+            || v.Equals("false", StringComparison.OrdinalIgnoreCase)
+            || v.Equals("Hayır", StringComparison.OrdinalIgnoreCase)
+            || v.Equals("Hayir", StringComparison.OrdinalIgnoreCase))
+            return "Hayır";
+        return v;
+    }
+
+    /// <summary>Evet ise <c>Evet - {dayanak}</c>; Hayır ise <c>Hayır</c>; boşsa boş.</summary>
+    public static string FormatFiyatFarkiDayanagi(string? yesNo, string? dayanak)
+    {
+        var display = FormatYesNoDisplay(yesNo);
+        if (string.IsNullOrEmpty(display))
+            return "";
+        if (!display.Equals("Evet", StringComparison.OrdinalIgnoreCase))
+            return display;
+
+        var d = dayanak?.Trim();
+        return string.IsNullOrEmpty(d) ? "Evet" : $"Evet - {d}";
+    }
+
+    public static void PrepareExportLogo(ExportRequest req, string? siteBaseUrl = null)
+    {
+        if (!string.IsNullOrWhiteSpace(req.LogoBase64))
+            return;
+
+        if (!string.IsNullOrWhiteSpace(req.LogoImageUrl))
+        {
+            req.LogoBase64 = TalepExportCommon.LoadLogoBase64FromImageUrl(req.LogoImageUrl, siteBaseUrl);
+            if (!string.IsNullOrWhiteSpace(req.LogoBase64))
+                return;
+        }
+    }
 }

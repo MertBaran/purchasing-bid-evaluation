@@ -14,7 +14,7 @@
     "declaration": false,
     "removeComments": false
   },
-  "include": ["app.ts", "siparisFormDev.ts"],
+  "include": ["app.ts", "siparisFormDev.ts", "teklifVermeDev.ts"],
   "exclude": ["node_modules"]
 }
 

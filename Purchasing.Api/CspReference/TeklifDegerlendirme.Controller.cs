@@ -550,6 +550,8 @@ namespace BC_SatinAlma_Teklif.Forms
         static byte[] BuildPdfBytes(ExportRequest request)
         {
             using var stream = new MemoryStream();
+            // Eski PDF (Satın Alma Teklif Değerlendirme ve Karar Formu):
+            // MukayesePdfBuilderLegacy.Write(request, stream);
             MukayesePdfBuilder.Write(request, stream);
             return stream.ToArray();
         }
@@ -753,6 +755,71 @@ namespace BC_SatinAlma_Teklif.Forms
 
                 var pdfBytes = BuildPdfBytes(request!);
                 var fileName = ExportAttachmentNames.Build(request!, "pdf");
+                return new JsonResult(new
+                {
+                    result = new
+                    {
+                        fileName,
+                        pdfBase64 = Convert.ToBase64String(pdfBytes),
+                        sizeBytes = pdfBytes.Length,
+                    },
+                    success = true,
+                })
+                {
+                    ContentType = "application/json; charset=utf-8",
+                };
+            }
+            catch (Exception ex)
+            {
+                return JsonExportBase64Error(ex);
+            }
+        }
+
+        static byte[] BuildOnayPdfBytes(ExportRequest request)
+        {
+            using var stream = new MemoryStream();
+            DegerlendirmeOnayPdfBuilder.Write(request, stream);
+            return stream.ToArray();
+        }
+
+        /// <summary>ONAY BELGESİ PDF — seçili firma başına form kopyası.</summary>
+        [HttpPost]
+        [ActionName("ExportOnayPdf")]
+        [NoRequestHeaders]
+        public async Task<IActionResult> ExportOnayPdf([FromBody] ExportRequest? request)
+        {
+            try
+            {
+                if (!ExportRequestValidator.TryValidate(request, out var errorMessage))
+                    return BadRequest(errorMessage);
+
+                var pdfBytes = BuildOnayPdfBytes(request!);
+                var fileName = ExportAttachmentNames.BuildOnay(request!, "pdf");
+                await WriteBinaryExportAsync(Response, pdfBytes, "application/pdf", fileName);
+                return new EmptyResult();
+            }
+            catch (Exception ex)
+            {
+                if (!Response.HasStarted)
+                    await WriteExportErrorResponseAsync(Response, ex, request);
+                return new EmptyResult();
+            }
+        }
+
+        /// <summary>ONAY BELGESİ PDF — JSON+Base64.</summary>
+        [HttpPost]
+        [ActionName("ExportOnayPdfBase64")]
+        [NoRequestHeaders]
+        [NoResponseHeaders]
+        public IActionResult ExportOnayPdfBase64([FromBody] ExportRequest? request)
+        {
+            try
+            {
+                if (!ExportRequestValidator.TryValidate(request, out var errorMessage))
+                    return BadRequest(errorMessage);
+
+                var pdfBytes = BuildOnayPdfBytes(request!);
+                var fileName = ExportAttachmentNames.BuildOnay(request!, "pdf");
                 return new JsonResult(new
                 {
                     result = new

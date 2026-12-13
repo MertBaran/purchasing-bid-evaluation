@@ -1,914 +1,703 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using Purchasing.Api.Models;
 using PdfSharp;
 using PdfSharp.Drawing;
 using PdfSharp.Drawing.Layout;
 using PdfSharp.Fonts;
 using PdfSharp.Pdf;
-using Purchasing.Api.Models;
 
-namespace Purchasing.Api.Services;
+namespace Purchasing.Api.Services
+{
 
-/// <summary>
-/// QuestPDF çıktısına denk PDF (PdfSharp 6, MIT — ticari lisans anahtarı gerekmez).
-/// </summary>
-public static class MukayesePdfBuilder{
-
-    static readonly object PdfFontResolverLock = new object();
-
-    static void EnsurePdfFontResolver()
+    /// <summary>Piyasa Fiyat Araştırma Formu — ANA ŞABLON_6046 / orn-degerlendirme-fiyat-arastirma.pdf.</summary>
+    public static class MukayesePdfBuilder
     {
-        if (GlobalFontSettings.FontResolver != null)
-            return;
-        lock (PdfFontResolverLock)
+        static readonly object PdfFontResolverLock = new();
+
+        static string PdfFontFamily => PdfFontResolver.ResolvedFontFamily;
+        const double Margin = 40;
+        const double FooterReserve = 28;
+        const double LogoWidth = 130;
+        const double LogoHeight = 55;
+        const double ParagraphIndent = 28;
+        const double TableRowMinHeight = 16;
+        const double TableHeaderCellPadV = 1;
+        const double TableCellPadH = 3;
+        const double TableCellPadV = 2;
+        const double TableHeaderMinHeight = 10;
+        const double TableHeaderMaxHeight = 16;
+        const double FakeBoldOffset = 0.32;
+
+        static readonly XColor MutedColor = XColor.FromArgb(255, 80, 80, 80);
+        static readonly XColor FormText = XColor.FromArgb(255, 26, 26, 26);
+        static readonly XPen TableRulePen = new(XColor.FromArgb(255, 190, 190, 190), 0.35);
+        static readonly XBrush TableHeaderFill = new XSolidBrush(XColor.FromArgb(255, 241, 240, 220));
+        static readonly XBrush TableRowAltFill = new XSolidBrush(XColor.FromArgb(255, 241, 240, 220));
+        static readonly XBrush TableRowFill = new XSolidBrush(XColors.White);
+
+        static void EnsurePdfFontResolver()
         {
             if (GlobalFontSettings.FontResolver != null)
                 return;
-            GlobalFontSettings.FontResolver = new PdfFontResolver();
-        }
-    }
-
-    const double Margin = 36;
-    const double HeaderBlockH = 40;
-    /// <summary>Teklif grup / tarih satırı yüksekliği; kur notu varsa altına eklenir.</summary>
-    const double HeaderTopRightBlockH = 28;
-    const double FooterReserve = 24;
-
-    static readonly XColor MutedColor = XColor.FromArgb(255, 97, 97, 97);
-    static readonly XColor WineRed = XColor.FromArgb(255, 128, 0, 32);
-    static readonly XPen LinePen = new(XColor.FromArgb(255, 117, 117, 117), 0.5);
-    static readonly XPen LightLinePen = new(XColor.FromArgb(255, 224, 224, 224), 0.25);
-    static readonly XPen TableHeaderPen = new(XColor.FromArgb(255, 230, 230, 230), 0.5);
-
-    /// <summary>Seçim eksik satırları (#FFEBEE) — Excel / Word ile uyumlu.</summary>
-    static readonly XBrush NoSelectionRowBrush = new XSolidBrush(XColor.FromArgb(255, 255, 235, 238));
-
-    /// <summary>
-    /// Geçici sayfada ölçüm — ana PDF’e çizmez (hayalet metin önlenir).
-    /// LayoutRectangle bazen tüm maxHeight’i doldurur; bu durumda satır sayısı tahmini kullanılır.
-    /// </summary>
-    static double MeasureTextFormatterHeight(string text, XFont font, double maxWidth, double maxHeight,
-        XParagraphAlignment alignment = XParagraphAlignment.Center)
-    {
-        if (string.IsNullOrEmpty(text))
-            return Math.Max(font.Size * 1.2, 8);
-        if (maxWidth < 8)
-            maxWidth = 8;
-        maxHeight = Math.Clamp(maxHeight, 12, 200);
-
-        using var d = new PdfDocument();
-        d.AddPage();
-        using var gfx = XGraphics.FromPdfPage(d.Pages[0]);
-        var tf = new XTextFormatter(gfx);
-        tf.Alignment = alignment;
-        var rect = new XRect(0, 0, maxWidth, maxHeight);
-        tf.DrawString(text, font, XBrushes.Black, rect, XStringFormats.TopLeft);
-        double h = tf.LayoutRectangle.Height;
-        if (h <= 0 || double.IsNaN(h) || double.IsInfinity(h))
-            h = font.Size * 1.15;
-
-        // Layout tüm dikdörtgeni “doldurduysa” güvenilmez — heuristik
-        if (h >= maxHeight * 0.82)
-            h = HeuristicWrappedHeight(text, font, maxWidth, maxHeight);
-
-        return Math.Clamp(h + 2, font.Size * 1.05, maxHeight);
-    }
-
-    static double HeuristicWrappedHeight(string text, XFont font, double maxWidth, double maxHeight)
-    {
-        double approxCharW = Math.Max(font.Size * 0.48, 3.5);
-        int charsPerLine = Math.Max(4, (int)(maxWidth / approxCharW));
-        int lines = Math.Max(1, (int)Math.Ceiling(text.Length / (double)charsPerLine));
-        double lineH = font.Size * 1.28;
-        return Math.Min(lines * lineH, maxHeight);
-    }
-
-    static void DrawTextWrapped(XGraphics g, string text, XFont font, XBrush brush, XRect rect)
-    {
-        DrawTextWrappedAlignedVerticalCenter(g, text, font, brush, rect, XParagraphAlignment.Center);
-    }
-
-    static void DrawTextWrappedAligned(XGraphics g, string text, XFont font, XBrush brush, XRect rect,
-        XParagraphAlignment alignment)
-    {
-        var tf = new XTextFormatter(g);
-        tf.Alignment = alignment;
-        tf.DrawString(text ?? "", font, brush, rect, XStringFormats.TopLeft);
-    }
-
-    /// <summary>
-    /// Tablo hücresinde XTextFormatter ile çizilen metni (satır kaydırmalı) dikey ortalar.
-    /// </summary>
-    static void DrawTextWrappedAlignedVerticalCenter(XGraphics g, string? text, XFont font, XBrush brush, XRect cellRect,
-        XParagraphAlignment alignment)
-    {
-        text ??= "";
-        double rowH = cellRect.Height;
-        double maxW = Math.Max(8, cellRect.Width - 2);
-        if (rowH <= 1 || cellRect.Width < 2)
-            return;
-        if (string.IsNullOrWhiteSpace(text))
-            return;
-        double contentH = MeasureTextFormatterHeight(text, font, maxW, rowH, alignment);
-        contentH = Math.Min(contentH, rowH);
-        double yOff = Math.Max(0, (rowH - contentH) / 2);
-        var r = new XRect(cellRect.X, cellRect.Y + yOff, cellRect.Width, contentH);
-        DrawTextWrappedAligned(g, text, font, brush, r, alignment);
-    }
-
-    /// <summary>Tek satır <see cref="XGraphics.DrawString"/>; hücre yüksekliğine göre dikey ortalar (tablo özet satırları).</summary>
-    static void DrawStringVerticalCenterInRect(XGraphics g, string text, XFont font, XBrush brush, XRect cellRect)
-    {
-        if (string.IsNullOrEmpty(text)) return;
-        double h = g.MeasureString(text, font).Height;
-        h = Math.Min(h, cellRect.Height);
-        double yOff = Math.Max(0, (cellRect.Height - h) / 2);
-        g.DrawString(text, font, brush, new XRect(cellRect.X, cellRect.Y + yOff, cellRect.Width, h),
-            XStringFormats.Center);
-    }
-
-    /// <summary>PDF’te Arial alt kümesinde olmayan sembol (ör. ₺) yerine ISO kod kullan.</summary>
-    static string PdfCurrencySuffix(ExportRequest req)
-    {
-        var code = (req.Currency ?? "").Trim();
-        var sym = (req.CurrencySymbol ?? "").Trim();
-        if (sym.Length == 0)
-            return string.IsNullOrEmpty(code) ? "" : code;
-        foreach (var c in sym)
-        {
-            if (c > 127)
-                return string.IsNullOrEmpty(code) ? sym : code;
+            lock (PdfFontResolverLock)
+            {
+                if (GlobalFontSettings.FontResolver != null)
+                    return;
+                GlobalFontSettings.FontResolver = new PdfFontResolver();
+            }
         }
 
-        return sym;
-    }
-
-    public static void Write(ExportRequest request, Stream stream)
-    {
-        EnsurePdfFontResolver();
-
-        var doc = new PdfDocument();
-        doc.Info.Title = "Satın Alma Teklif Değerlendirme ve Karar Formu";
-
-        var ctx = new PdfContext(doc, request);
-        ctx.DrawDocument();
-        ctx.DisposeGfx();
-
-        AppendFooters(doc);
-
-        doc.Save(stream, false);
-    }
-
-    /// <summary>
-    /// ExportDebug: (1) font çözümleyici (2) tam PDF bellekte — hangi adımda kırıldığını ayırır.
-    /// </summary>
-    public static (
-        bool FontResolverOk,
-        string? FontResolverDetail,
-        bool PdfWriteOk,
-        long? StreamLengthBytes,
-        string? PdfError) RunDiagnostics(ExportRequest request)
-    {
-        try
+        public static void Write(ExportRequest request, Stream stream)
         {
             EnsurePdfFontResolver();
+            MukayeseExportCommon.PrepareExportLogo(request);
+
+            var doc = new PdfDocument();
+            doc.Info.Title = FiyatArastirmaPdfConstants.DocumentTitle;
+
+            var ctx = new PdfContext(doc, request);
+            ctx.DrawDocument();
+            ctx.DisposeGfx();
+            AppendFooters(doc);
+            doc.Save(stream, false);
         }
-        catch (Exception ex)
+
+        static bool UsePerSupplierCopies(ExportRequest request, int selectedCount) =>
+            request.EconomicOfferPerSupplierCopy == true && selectedCount > 1;
+
+        public static (
+            bool FontResolverOk,
+            string? FontResolverDetail,
+            bool PdfWriteOk,
+            long? StreamLengthBytes,
+            string? PdfError) RunDiagnostics(ExportRequest request)
         {
-            return (false, FormatDiagnosticException(ex), false, null, null);
-        }
-
-        var resolverName = GlobalFontSettings.FontResolver?.GetType().Name ?? "null";
-
-        try
-        {
-            using var ms = new MemoryStream();
-            Write(request, ms);
-            return (true, resolverName, true, ms.Length, null);
-        }
-        catch (Exception ex)
-        {
-            return (true, resolverName, false, null, FormatDiagnosticException(ex));
-        }
-    }
-
-    /// <summary>A4 dikey genişlik (pt) − 2×<see cref="Margin"/> — PdfSharp sürümüne göre <see cref="PageSize"/> API’si değişebilir.</summary>
-    static double A4ContentWidthPoints() => 595.276 - 2 * Margin;
-
-    static string FormatDiagnosticException(Exception ex)
-    {
-        var s = $"{ex.GetType().Name}: {ex.Message}";
-        if (ex.InnerException != null)
-            s += " | Inner: " + ex.InnerException.Message;
-        return s;
-    }
-
-    static void AppendFooters(PdfDocument doc)
-    {
-        int total = doc.PageCount;
-        var font = new XFont("Arial", 8);
-        var brush = new XSolidBrush(MutedColor);
-        for (int i = 0; i < total; i++)
-        {
-            var page = doc.Pages[i];
-            using var gfx = XGraphics.FromPdfPage(page, XGraphicsPdfPageOptions.Append);
-            string t = $"Sayfa {i + 1} / {total}";
-            var rect = new XRect(Margin, page.Height.Point - Margin - 12, page.Width.Point - 2 * Margin, 12);
-            gfx.DrawString(t, font, brush, rect, XStringFormats.BottomCenter);
-        }
-    }
-
-    sealed class PdfContext
-    {
-        readonly PdfDocument _doc;
-        readonly ExportRequest _req;
-        readonly string _headerDateStr;
-        readonly string _grupNo;
-        readonly string _pdfCurrencySuffix;
-        PdfPage? _page;
-        XGraphics? _gfx;
-        double _y;
-
-        readonly XFont _f7;
-        readonly XFont _f7Bold;
-        readonly XFont _f8;
-        readonly XFont _f8Bold;
-        readonly XFont _f9;
-        readonly XFont _f11Bold;
-        /// <summary>Kart tabloları ve Karar Özeti — sığdırma için.</summary>
-        readonly XFont _f65;
-        readonly XFont _f65Bold;
-        readonly XFont _f6;
-        readonly XFont _f6Bold;
-        readonly string _rateNote;
-        readonly double _rateNoteDrawHeight;
-
-        public PdfContext(PdfDocument doc, ExportRequest req)
-        {
-            _doc = doc;
-            _req = req;
-            _headerDateStr = MukayeseExportCommon.FormatDocumentHeaderDate(req.DocumentDate);
-            _grupNo = string.IsNullOrWhiteSpace(req.TeklifGrupNo) ? "—" : req.TeklifGrupNo.Trim();
-            _pdfCurrencySuffix = PdfCurrencySuffix(req);
-            _rateNote = (req.CurrencyExchangeRateNote ?? "").Trim();
-            if (string.IsNullOrEmpty(_rateNote))
+            try
             {
-                _rateNoteDrawHeight = 0;
+                EnsurePdfFontResolver();
             }
-            else
+            catch (Exception ex)
             {
-                var f8m = new XFont("Arial", 8);
-                double h = MeasureTextFormatterHeight(_rateNote, f8m, A4ContentWidthPoints(), 80,
-                    XParagraphAlignment.Left);
-                _rateNoteDrawHeight = Math.Clamp(h, 10, 72);
+                return (false, ex.Message, false, null, null);
             }
 
-            _f7 = new XFont("Arial", 7);
-            _f7Bold = new XFont("Arial", 7, XFontStyleEx.Bold);
-            _f8 = new XFont("Arial", 8);
-            _f8Bold = new XFont("Arial", 8, XFontStyleEx.Bold);
-            _f9 = new XFont("Arial", 9);
-            _f11Bold = new XFont("Arial", 11, XFontStyleEx.Bold);
-            _f65 = new XFont("Arial", 6.5);
-            _f65Bold = new XFont("Arial", 6.5, XFontStyleEx.Bold);
-            _f6 = new XFont("Arial", 6);
-            _f6Bold = new XFont("Arial", 6, XFontStyleEx.Bold);
-        }
-
-        double ContentWidth => _page!.Width.Point - 2 * Margin;
-        double MaxY => _page!.Height.Point - Margin - FooterReserve;
-
-        public void DisposeGfx() => _gfx?.Dispose();
-
-        /// <summary>Hafif dikey kolon çizgileri (sol kenar + her sütun sonu).</summary>
-        void DrawColumnVerticals(XGraphics g, double left, double top, double bottom, double[] colWidths)
-        {
-            if (bottom <= top || colWidths.Length == 0) return;
-            double x = left;
-            g.DrawLine(LightLinePen, x, top, x, bottom);
-            foreach (var w in colWidths)
+            var resolverName = GlobalFontSettings.FontResolver?.GetType().Name ?? "null";
+            try
             {
-                x += w;
-                g.DrawLine(LightLinePen, x, top, x, bottom);
+                using var ms = new MemoryStream();
+                Write(request, ms);
+                return (true, resolverName, true, ms.Length, null);
+            }
+            catch (Exception ex)
+            {
+                return (true, resolverName, false, null, ex.Message);
             }
         }
 
-        /// <summary>"Toplam Tutar (TRY)" başlığını tek satırda sığdırır; gerekirce punto küçültülür.</summary>
-        void DrawToplamColumnHeader(XGraphics g, string currencyCode, double x, double y, double wCol, double hCell)
+        static void AppendFooters(PdfDocument doc)
         {
-            string full = $"Toplam Tutar ({currencyCode})";
-            const double innerPad = 6;
-            var f = _f6Bold;
-            for (int guard = 0; guard < 14 && g.MeasureString(full, f).Width > wCol - innerPad; guard++)
+            int total = doc.PageCount;
+            var font = new XFont(PdfFontFamily, 7);
+            var brush = new XSolidBrush(MutedColor);
+            for (int i = 0; i < total; i++)
             {
-                double sz = f.Size - 0.5;
-                if (sz < 5.0) break;
-                f = new XFont("Arial", sz, XFontStyleEx.Bold);
+                var page = doc.Pages[i];
+                using var gfx = XGraphics.FromPdfPage(page, XGraphicsPdfPageOptions.Append);
+                double w = page.Width.Point;
+                double h = page.Height.Point;
+                gfx.DrawString($"Sayfa {i + 1} / {total}", font, brush,
+                    new XRect(Margin, h - Margin - 10, w - 2 * Margin, 10), XStringFormats.BottomCenter);
             }
-
-            g.DrawString(full, f, XBrushes.Black, new XRect(x, y, wCol, hCell), XStringFormats.Center);
         }
 
-        /// <summary>Dar sütun başlıkları (ör. İskonto %) taşmasın — gerekirce punto küçültülür.</summary>
-        void DrawShrinkingCenteredHeader(XGraphics g, string text, double x, double y, double wCol, double hCell)
+        static double MeasureWrappedHeight(string text, XFont font, double width, double maxHeight,
+            XParagraphAlignment alignment = XParagraphAlignment.Left)
         {
-            var f = _f6Bold;
-            for (int guard = 0; guard < 12 && g.MeasureString(text, f).Width > wCol - 6; guard++)
-            {
-                double sz = f.Size - 0.5;
-                if (sz < 5.0) break;
-                f = new XFont("Arial", sz, XFontStyleEx.Bold);
-            }
-
-            g.DrawString(text, f, XBrushes.Black, new XRect(x, y, wCol, hCell), XStringFormats.Center);
+            if (string.IsNullOrEmpty(text))
+                return Math.Max(font.Size * 1.2, 10);
+            using var d = new PdfDocument();
+            d.AddPage();
+            using var gfx = XGraphics.FromPdfPage(d.Pages[0]);
+            var tf = new XTextFormatter(gfx) { Alignment = alignment };
+            var rect = new XRect(0, 0, Math.Max(8, width), maxHeight);
+            tf.DrawString(text, font, XBrushes.Black, rect, XStringFormats.TopLeft);
+            double h = tf.LayoutRectangle.Height;
+            if (h <= 0 || double.IsNaN(h) || h >= maxHeight * 0.9)
+                h = font.Size * 1.35 * Math.Max(1, Math.Ceiling(text.Length / Math.Max(8, width / (font.Size * 0.5))));
+            return Math.Clamp(h + 2, font.Size * 1.1, maxHeight);
         }
 
-        /// <summary>Tek satır, ortalı hücre — metin genişlikten taşmasın (Teslim tarihi vb.); gerekirse punto düşer.</summary>
-        void DrawStringCenteredCell(XGraphics g, string? text, XFont startFont, XBrush brush, XRect rect, double innerPad = 5)
+        static void DrawWrapped(XGraphics g, string? text, XFont font, XBrush brush, XRect rect,
+            XParagraphAlignment alignment = XParagraphAlignment.Left)
+        {
+            var tf = new XTextFormatter(g) { Alignment = alignment };
+            tf.DrawString(text ?? "", font, brush, rect, XStringFormats.TopLeft);
+        }
+
+        /// <summary>Belge başlığı — diğer PDF çıktılarıyla aynı sahte kalın efekti.</summary>
+        static void DrawDocumentTitle(XGraphics g, string text, XFont font, XBrush brush, XRect rect)
+        {
+            const double d = 0.5;
+            DrawWrapped(g, text, font, brush,
+                new XRect(rect.X + d, rect.Y, rect.Width, rect.Height), XParagraphAlignment.Center);
+            DrawWrapped(g, text, font, brush,
+                new XRect(rect.X + d * 0.5, rect.Y + 0.12, rect.Width, rect.Height), XParagraphAlignment.Center);
+            DrawWrapped(g, text, font, brush,
+                new XRect(rect.X, rect.Y + 0.08, rect.Width, rect.Height), XParagraphAlignment.Center);
+            DrawWrapped(g, text, font, brush, rect, XParagraphAlignment.Center);
+        }
+
+        static void DrawTextWrappedClipped(XGraphics g, string? text, XFont font, XBrush brush, XRect clipRect,
+            XParagraphAlignment alignment = XParagraphAlignment.Left)
+        {
+            text ??= "";
+            var gs = g.Save();
+            try
+            {
+                g.IntersectClip(clipRect);
+                var tf = new XTextFormatter(g) { Alignment = alignment };
+                tf.DrawString(text, font, brush, clipRect, XStringFormats.TopLeft);
+            }
+            finally
+            {
+                g.Restore(gs);
+            }
+        }
+
+        static void DrawTextWrappedClippedVCentered(XGraphics g, string? text, XFont font, XBrush brush, XRect clipRect,
+            XParagraphAlignment alignment)
         {
             text ??= "";
             if (string.IsNullOrEmpty(text)) return;
-            if (rect.Width <= innerPad + 2) return;
-            var f = startFont;
-            var style = startFont.Style;
-            for (int guard = 0; guard < 22 && g.MeasureString(text, f).Width > rect.Width - innerPad; guard++)
-            {
-                double sz = f.Size - 0.5;
-                if (sz < 5.0) break;
-                f = new XFont("Arial", sz, style);
-            }
 
-            g.DrawString(text, f, brush, rect, XStringFormats.Center);
+            double textH = MeasureWrappedHeight(text, font, clipRect.Width, clipRect.Height, alignment);
+            textH = Math.Min(textH, clipRect.Height);
+            double yOffset = Math.Max(0, (clipRect.Height - textH) / 2);
+            var layoutRect = new XRect(clipRect.X, clipRect.Y + yOffset, clipRect.Width, textH);
+            DrawTextWrappedClipped(g, text, font, brush, layoutRect, alignment);
         }
 
-        void DrawFirmaOzetMiddleHeader(XGraphics g, double x, double y, double wCol, double hCell, XFont startFont)
+        static void DrawFakeBoldWrappedClippedVCentered(XGraphics g, string text, XFont font, XBrush brush, XRect clipRect,
+            XParagraphAlignment alignment)
         {
-            const string s = "Malzeme (Kod), Alınacak Birim, Teslim";
-            var f = startFont;
-            for (int guard = 0; guard < 12 && g.MeasureString(s, f).Width > wCol - 6; guard++)
-            {
-                double sz = f.Size - 0.5;
-                if (sz < 5.0) break;
-                f = new XFont("Arial", sz, XFontStyleEx.Bold);
-            }
-
-            g.DrawString(s, f, XBrushes.Black, new XRect(x, y, wCol, hCell), XStringFormats.Center);
+            DrawTextWrappedClippedVCentered(g, text, font, brush, clipRect, alignment);
+            DrawTextWrappedClippedVCentered(g, text, font, brush,
+                new XRect(clipRect.X + FakeBoldOffset, clipRect.Y, clipRect.Width, clipRect.Height), alignment);
         }
 
-        void NewPage()
+        static void DrawColumnVerticals(XGraphics g, double left, double top, double bottom, double[] colWidths)
         {
-            _gfx?.Dispose();
-            _page = _doc.AddPage();
-            _page.Size = PageSize.A4;
-            _gfx = XGraphics.FromPdfPage(_page);
-            _y = Margin;
-            DrawPageHeader();
-            var headerUsedH = _rateNoteDrawHeight > 0
-                ? HeaderTopRightBlockH + 4 + _rateNoteDrawHeight
-                : HeaderBlockH;
-            _y += headerUsedH + 8;
-        }
-
-        void DrawPageHeader()
-        {
-            if (_gfx == null || _page == null) return;
-            var g = _gfx;
-            double top = _y;
-            string l1 = _grupNo;
-            var w1 = g.MeasureString(l1, _f9).Width;
-            g.DrawString(l1, _f9, XBrushes.Black, new XPoint(_page.Width.Point - Margin - w1, top));
-            var w2 = g.MeasureString(_headerDateStr, _f9).Width;
-            g.DrawString(_headerDateStr, _f9, new XSolidBrush(MutedColor),
-                new XPoint(_page.Width.Point - Margin - w2, top + 12));
-            if (!string.IsNullOrEmpty(_rateNote) && _rateNoteDrawHeight > 0)
+            double x = left;
+            g.DrawLine(TableRulePen, x, top, x, bottom);
+            foreach (var w in colWidths)
             {
-                DrawTextWrappedAligned(g, _rateNote, _f8, new XSolidBrush(MutedColor),
-                    new XRect(Margin, top + HeaderTopRightBlockH, ContentWidth, _rateNoteDrawHeight),
-                    XParagraphAlignment.Left);
+                x += w;
+                g.DrawLine(TableRulePen, x, top, x, bottom);
             }
         }
 
-        void EnsureSpace(double h)
+        static double MeasureTableHeaderRowHeight(string[] headers, double[] colWidths, XFont font,
+            XParagraphAlignment[] alignments)
         {
-            h = Math.Max(0, h);
-            int guard = 0;
-            while (_y + h > MaxY && guard++ < 120)
-                NewPage();
+            double h = TableHeaderMinHeight;
+            for (int i = 0; i < headers.Length; i++)
+            {
+                double innerW = Math.Max(8, colWidths[i] - 2 * TableCellPadH);
+                double textH = MeasureWrappedHeight(headers[i], font, innerW, 18, alignments[i]);
+                h = Math.Max(h, textH + 2 * TableHeaderCellPadV);
+            }
+
+            return Math.Min(TableHeaderMaxHeight, Math.Ceiling(h));
         }
 
-        public void DrawDocument()
+        static void DrawTableHeaderCell(XGraphics g, string text, double x, double y, double wCol, double hCell, XFont font,
+            XParagraphAlignment alignment)
         {
-            NewPage();
-            DrawTitleBlock();
-
-            foreach (var item in _req.Items)
-            {
-                EnsureSpace(200);
-                DrawItemCard(item);
-            }
-
-            EnsureSpace(40);
-            _gfx!.DrawLine(LinePen, Margin, _y, _page!.Width.Point - Margin, _y);
-            _y += 16;
-            NewPage();
-            DrawOzetSection();
-            DrawFirmaOzetTable();
-            DrawKararSonucuSection();
+            var clipRect = new XRect(
+                x + TableCellPadH,
+                y + TableHeaderCellPadV,
+                wCol - 2 * TableCellPadH,
+                hCell - 2 * TableHeaderCellPadV);
+            DrawFakeBoldWrappedClippedVCentered(g, text, font, new XSolidBrush(FormText), clipRect, alignment);
         }
 
-        void DrawTitleBlock()
+        static bool TryDrawLogo(XGraphics g, string? logoBase64, XRect bounds)
         {
-            if (_gfx == null || _page == null) return;
-            var g = _gfx;
-            const string t = "Satın Alma Teklif Değerlendirme ve Karar Formu";
-            double titleH = MeasureTextFormatterHeight(t, _f11Bold, ContentWidth, 64, XParagraphAlignment.Left);
-            titleH = Math.Max(titleH, 24);
-            DrawTextWrappedAligned(g, t, _f11Bold, XBrushes.Black, new XRect(Margin, _y, ContentWidth, titleH),
-                XParagraphAlignment.Left);
-            _y += titleH + 10;
-            g.DrawLine(LinePen, Margin, _y, _page.Width.Point - Margin, _y);
-            _y += 16;
+            if (string.IsNullOrWhiteSpace(logoBase64))
+                return false;
+
+            var b64 = logoBase64.Trim();
+            if (b64.StartsWith("data:", StringComparison.OrdinalIgnoreCase))
+            {
+                var idx = b64.IndexOf("base64,", StringComparison.OrdinalIgnoreCase);
+                if (idx >= 0)
+                    b64 = b64[(idx + 7)..].Trim();
+            }
+
+            try
+            {
+                var bytes = Convert.FromBase64String(b64);
+                if (bytes.Length > 512 * 1024)
+                    return false;
+                using var ms = new MemoryStream(bytes);
+                using var img = XImage.FromStream(ms);
+                double iw = img.PixelWidth * 72.0 / Math.Max(img.HorizontalResolution, 96);
+                double ih = img.PixelHeight * 72.0 / Math.Max(img.VerticalResolution, 96);
+                if (iw <= 0 || ih <= 0)
+                    return false;
+                double s = Math.Min(bounds.Width / iw, bounds.Height / ih);
+                double dw = iw * s;
+                double dh = ih * s;
+                var r = new XRect(bounds.X, bounds.Y + (bounds.Height - dh) / 2, dw, dh);
+                g.DrawImage(img, r);
+                return true;
+            }
+            catch
+            {
+                return false;
+            }
         }
 
-        double MeasureTitleHeight(string text, double maxW)
+        sealed class PdfContext
         {
-            if (string.IsNullOrEmpty(text)) return 18;
-            double h = MeasureTextFormatterHeight(text, _f11Bold, maxW, 120, XParagraphAlignment.Left);
-            return Math.Clamp(h + 4, 18, 130);
-        }
+            readonly PdfDocument _doc;
+            readonly ExportRequest _req;
+            readonly string _headerLine;
+            readonly string _evaluationDate;
+            readonly List<MukayeseExportCommon.FiyatArastirmaSupplierRow> _allSuppliers;
+            readonly List<MukayeseExportCommon.FiyatArastirmaSupplierRow> _selectedAll;
+            List<MukayeseExportCommon.FiyatArastirmaSupplierRow> _selectedSuppliers;
+            PdfPage? _page;
+            XGraphics? _gfx;
+            double _y;
+            bool _omitContinuationHeaderOnce;
 
-        void DrawItemCard(ExportItem item)
-        {
-            if (_gfx == null || _page == null) return;
-            var g = _gfx;
-            const double pad = 12;
-            double innerW = ContentWidth - 2 * pad;
-            double x0 = Margin;
-            double y0 = _y;
+            readonly XFont _f8;
+            readonly XFont _f8Bold;
+            readonly XFont _f9;
+            readonly XFont _f14Bold;
 
-            // [7] Toplam / [8] Teslim / [9] Seçim — toplam oran sabit; Teslim dar kalınca tarih taşıyordu
-            double[] colRatios = { 0.16, 1.22, 0.95, 0.45, 0.45, 0.45, 0.50, 0.66, 0.36, 0.36 };
-            double sumR = colRatios.Sum();
-            double[] cw = colRatios.Select(r => innerW * r / sumR).ToArray();
-
-            var quotes = item.Quotes.OrderBy(q => q.SupplierId).ToList();
-            double titleBlockH = MeasureTitleHeight(item.Material, innerW - (!item.SelectedSupplierId.HasValue ? 120 : 0));
-
-            string curForToplam = string.IsNullOrWhiteSpace(_req.Currency)
-                ? _pdfCurrencySuffix
-                : _req.Currency.Trim();
-            const double tableHdrRowH = 26;
-
-            string talepStr = MukayeseExportCommon.DisplayRequestNumbers(item);
-            string gerekceText = MukayeseExportCommon.DisplayJustification(item);
-            const string metaDot = " · ";
-            string metaBlock = string.Join(metaDot, new[]
+            public PdfContext(PdfDocument doc, ExportRequest req)
             {
-                $"Kod: {item.Code}",
-                $"İhtiyaç: {item.Quantity} {item.Unit}",
-                $"İstenen teslim: {MukayeseExportCommon.FmtDate(item.RequestTerminDate)}",
-                $"KDV: {MukayeseExportCommon.FmtKdv(item.VatRate)}",
-                $"Tipi: {MukayeseExportCommon.DisplayMetaField(item.ItemType)}",
-                $"Ana Grubu: {MukayeseExportCommon.DisplayMetaField(item.MainGroup)}",
-                $"Alt Grubu: {MukayeseExportCommon.DisplayMetaField(item.SubGroup)}",
-                $"Marka: {MukayeseExportCommon.DisplayMetaField(item.Brand)}",
-                $"Model: {MukayeseExportCommon.DisplayMetaField(item.Model)}",
-                $"KİK Maddesi: {MukayeseExportCommon.DisplayMetaField(item.KikArticle)}",
-            });
-            string talepLine = $"Talep No(lar): {talepStr}";
-
-            double metaBlockH = MeasureTextFormatterHeight(metaBlock, _f7, innerW, 200, XParagraphAlignment.Left);
-            metaBlockH = Math.Max(metaBlockH, 12);
-            double talepH = MeasureTextFormatterHeight(talepLine, _f7, innerW, 40, XParagraphAlignment.Left);
-            talepH = Math.Max(talepH, 11);
-            const double metaLineGap = 5;
-
-            double tableHeaderH = tableHdrRowH;
-            double tableRowsH = 0;
-            foreach (var q in quotes)
-            {
-                string cariCombo = MukayeseExportCommon.FormatCariAdiKodu(q);
-                string tn = MukayeseExportCommon.DisplayTeklifTalepNo(q);
-                double h0 = MeasureTextFormatterHeight(cariCombo, _f6, cw[1] - 2, 56, XParagraphAlignment.Left);
-                double h1 = MeasureTextFormatterHeight(tn, _f6, cw[2] - 2, 56, XParagraphAlignment.Center);
-                double fh = Math.Max(h0, h1);
-                tableRowsH += Math.Max(14, fh + 2);
+                _doc = doc;
+                _req = req;
+                _headerLine = MukayeseExportCommon.FormatDocumentHeaderValuesLine(req);
+                _evaluationDate = MukayeseExportCommon.FormatDocumentHeaderDate(req.DocumentDate);
+                _allSuppliers = MukayeseExportCommon.EnumerateAllSupplierTotals(req);
+                _selectedAll = MukayeseExportCommon.EnumerateSelectedSupplierTotals(req);
+                _selectedSuppliers = _selectedAll;
+                _f8 = new XFont(PdfFontFamily, 8);
+                _f8Bold = new XFont(PdfFontFamily, 8, XFontStyleEx.Bold);
+                _f9 = new XFont(PdfFontFamily, 9);
+                _f14Bold = new XFont(PdfFontResolver.TitleFontFamily, 14, XFontStyleEx.Bold);
             }
 
-            double tableH = tableHeaderH + tableRowsH + 2;
-            double infoBlockAfterTitle = 6 + metaBlockH + metaLineGap + talepH + 8;
-            double gerekceBodyH = MeasureTextFormatterHeight(gerekceText, _f8, innerW - 8, 80, XParagraphAlignment.Left);
-            gerekceBodyH = Math.Clamp(gerekceBodyH + 6, 36, 76);
-            const double gerekceLabelH = 13;
-            const double gapAfterTable = 8;
-            const double itemSelectedTotalLineH = 18;
-            const double gapBeforeGerekceLabel = 10;
-            double gerekceSectionH = gapAfterTable + itemSelectedTotalLineH + gapBeforeGerekceLabel + gerekceLabelH +
-                                   gerekceBodyH + 8;
+            double ContentWidth => _page!.Width.Point - 2 * Margin;
+            double MaxY => _page!.Height.Point - Margin - FooterReserve;
 
-            double boxH = pad * 2 + titleBlockH + infoBlockAfterTitle + tableH + gerekceSectionH + 4;
+            public void DisposeGfx() => _gfx?.Dispose();
+
+            void NewPage()
             {
-                double room = Math.Max(0, MaxY - _y - 8);
-                boxH = Math.Min(boxH, room);
+                _gfx?.Dispose();
+                _page = _doc.AddPage();
+                _page.Size = PageSize.A4;
+                _gfx = XGraphics.FromPdfPage(_page);
+                _y = Margin;
+                bool omit = _omitContinuationHeaderOnce;
+                _omitContinuationHeaderOnce = false;
+                if (_doc.PageCount > 1 && !omit)
+                    DrawTopHeader();
             }
 
-            EnsureSpace(boxH + 12);
-
-            g.DrawRectangle(new XPen(XColor.FromArgb(255, 117, 117, 117), 0.5), x0, _y, ContentWidth, boxH);
-
-            double cx = x0 + pad;
-            double cy = _y + pad;
-
-            if (MukayeseExportCommon.ItemSelectionMissing(item))
+            void DrawTopHeader()
             {
-                string badge = "SEÇİM YAPILMADI";
-                var bw = g.MeasureString(badge, _f8Bold).Width;
-                g.DrawString(badge, _f8Bold, new XSolidBrush(WineRed),
-                    new XPoint(x0 + ContentWidth - pad - bw, cy));
+                if (_gfx == null) return;
+                double h = MeasureWrappedHeight(_headerLine, _f9, ContentWidth, 24, XParagraphAlignment.Right);
+                DrawWrapped(_gfx, _headerLine, _f9, new XSolidBrush(MutedColor),
+                    new XRect(Margin, _y, ContentWidth, h), XParagraphAlignment.Right);
+                _y += h + 8;
             }
 
-            var titleRect = new XRect(cx, cy, innerW - (MukayeseExportCommon.ItemSelectionMissing(item) ? 120 : 0), Math.Max(titleBlockH, 18));
-            DrawTextWrappedAligned(g, item.Material, _f11Bold, XBrushes.Black, titleRect, XParagraphAlignment.Left);
-            cy += titleBlockH + 6;
-
-            DrawTextWrappedAligned(g, metaBlock, _f7, XBrushes.Black, new XRect(cx, cy, innerW, metaBlockH),
-                XParagraphAlignment.Left);
-            cy += metaBlockH + metaLineGap;
-            DrawTextWrappedAligned(g, talepLine, _f7, XBrushes.Black, new XRect(cx, cy, innerW, talepH),
-                XParagraphAlignment.Left);
-            cy += talepH + 8;
-
-            double tableGridTop = cy;
-
-            string[] hdr =
+            void EnsureSpace(double h)
             {
-                "#", "Cari Adı - Kodu", "Teklif No", "Teklif Miktarı", "Alınacak", "Birim Fiyat", "İskonto %", "",
-                "Teslim", "Seçim",
-            };
-            double hx = cx;
-            double rowY = cy;
-            for (int i = 0; i < 10; i++)
-            {
-                if (i == 7)
-                    DrawToplamColumnHeader(g, curForToplam, hx, rowY, cw[i], tableHdrRowH);
-                else
-                    DrawShrinkingCenteredHeader(g, hdr[i], hx, rowY, cw[i], tableHdrRowH);
-                hx += cw[i];
+                if (_y + h <= MaxY) return;
+                    NewPage();
             }
 
-            rowY += tableHdrRowH;
-            g.DrawLine(TableHeaderPen, cx, rowY - 2, cx + innerW, rowY - 2);
-
-            bool quoteRowsNeedBg = MukayeseExportCommon.ItemSelectionMissing(item);
-
-            var quoteSıra = 0;
-            foreach (var q in quotes)
+            public void DrawDocument()
             {
-                quoteSıra++;
-                bool sel = MukayeseExportCommon.IsQuoteSelected(item, q.SupplierId);
-                string cariCombo = MukayeseExportCommon.FormatCariAdiKodu(q);
-                string tn = MukayeseExportCommon.DisplayTeklifTalepNo(q);
-                double rowH = Math.Max(14,
-                    Math.Max(
-                        MeasureTextFormatterHeight(cariCombo, _f6, cw[1] - 2, 56, XParagraphAlignment.Left),
-                        MeasureTextFormatterHeight(tn, _f6, cw[2] - 2, 56, XParagraphAlignment.Center)) + 2);
-                if (quoteRowsNeedBg)
-                    g.DrawRectangle(NoSelectionRowBrush, cx, rowY, innerW, rowH);
-                hx = cx;
-                DrawStringCenteredCell(g, quoteSıra.ToString(), _f6, XBrushes.Black, new XRect(hx, rowY, cw[0], rowH));
-                hx += cw[0];
-                DrawTextWrappedAlignedVerticalCenter(g, cariCombo, _f6, XBrushes.Black, new XRect(hx, rowY, cw[1], rowH),
-                    XParagraphAlignment.Left);
-                hx += cw[1];
-                DrawTextWrappedAlignedVerticalCenter(g, tn, _f6, XBrushes.Black, new XRect(hx, rowY, cw[2], rowH),
-                    XParagraphAlignment.Center);
-                hx += cw[2];
-                DrawStringCenteredCell(g, MukayeseExportCommon.FormatQty(q.TeklifMiktari), _f6, XBrushes.Black,
-                    new XRect(hx, rowY, cw[3], rowH));
-                hx += cw[3];
-                DrawStringCenteredCell(g,
-                    sel ? MukayeseExportCommon.FormatQty(MukayeseExportCommon.EffectiveAlinacak(q)) : "—",
-                    _f6, XBrushes.Black, new XRect(hx, rowY, cw[4], rowH));
-                hx += cw[4];
-                DrawStringCenteredCell(g, MukayeseExportCommon.FormatMoney(q.UnitPrice), _f6, XBrushes.Black,
-                    new XRect(hx, rowY, cw[5], rowH));
-                hx += cw[5];
-                DrawStringCenteredCell(g, MukayeseExportCommon.FormatIskontoOrani(q.IskontoOrani), _f6, XBrushes.Black,
-                    new XRect(hx, rowY, cw[6], rowH));
-                hx += cw[6];
-                DrawStringCenteredCell(g, MukayeseExportCommon.FormatQuoteRowTotalCell(item, q, sel), _f6, XBrushes.Black,
-                    new XRect(hx, rowY, cw[7], rowH));
-                hx += cw[7];
-                DrawStringCenteredCell(g, MukayeseExportCommon.FmtDate(q.QuoteTerminDate), _f6, XBrushes.Black,
-                    new XRect(hx, rowY, cw[8], rowH));
-                hx += cw[8];
-                DrawStringCenteredCell(g, sel ? "Evet" : "", _f6, XBrushes.Black, new XRect(hx, rowY, cw[9], rowH));
-                g.DrawLine(LightLinePen, cx, rowY + rowH, cx + innerW, rowY + rowH);
-                rowY += rowH;
-            }
-
-            DrawColumnVerticals(g, cx, tableGridTop, rowY, cw);
-
-            double summaryY = rowY + gapAfterTable;
-            if (MukayeseExportCommon.ItemSelectionMissing(item))
-            {
-                DrawTextWrappedAlignedVerticalCenter(
-                    g,
-                    "Malzeme Toplamı: —",
-                    _f8,
-                    new XSolidBrush(MutedColor),
-                    new XRect(cx, summaryY, innerW, itemSelectedTotalLineH),
-                    XParagraphAlignment.Left);
-            }
-            else
-            {
-                var itTot = MukayeseExportCommon.SelectedLineTotalForItem(item);
-                DrawTextWrappedAlignedVerticalCenter(
-                    g,
-                    $"Malzeme Toplamı: {MukayeseExportCommon.FormatMoney(itTot)} {curForToplam}",
-                    _f8,
-                    XBrushes.Black,
-                    new XRect(cx, summaryY, innerW, itemSelectedTotalLineH),
-                    XParagraphAlignment.Left);
-            }
-
-            double gerekceY = summaryY + itemSelectedTotalLineH + gapBeforeGerekceLabel;
-            g.DrawString("Gerekçe:", _f8Bold, XBrushes.Black, new XPoint(cx, gerekceY));
-            gerekceY += gerekceLabelH;
-            DrawTextWrappedAligned(g, gerekceText, _f8, XBrushes.Black, new XRect(cx, gerekceY, innerW, gerekceBodyH),
-                XParagraphAlignment.Left);
-
-            _y = y0 + boxH + 12;
-        }
-
-        void DrawOzetSection()
-        {
-            if (_gfx == null || _page == null) return;
-            var g = _gfx;
-            g.DrawString("Karar Özeti", new XFont("Arial", 11, XFontStyleEx.Bold), XBrushes.Black, new XPoint(Margin, _y));
-            _y += 16;
-            int totalTeklif = MukayeseExportCommon.CountDistinctSuppliersWithQuotes(_req);
-            int gecerliTeklif = MukayeseExportCommon.CountDistinctSuppliersWithValidQuotes(_req);
-            g.DrawString(
-                $"Toplam teklif sayısı: {totalTeklif}     ·     Geçerli teklif sayısı: {gecerliTeklif}",
-                _f8, new XSolidBrush(MutedColor), new XPoint(Margin, _y));
-            _y += 16;
-
-            // 12 sütun (# + önceki 11); [10] İskonto % — dar kalınca başlık taşıyordu
-            double[] ratios = { 0.14, 1.18, 0.88, 0.55, 0.34, 0.72, 0.54, 0.44, 0.46, 0.26, 0.42, 0.46 };
-            double sumR = ratios.Sum();
-            double tw = ContentWidth;
-            double[] cw = ratios.Select(r => tw * r / sumR).ToArray();
-
-            string[] h =
-            {
-                "#", "Malzeme", "Kod", "İstenen Teslim", "KDV", "Anlaşılan Cari", "Teslim", "İhtiyaç", "Alınacak",
-                "Birim", "İskonto %", "Toplam Tutar",
-            };
-
-            const double ozetHdrH = 22;
-            double ozetGridTop = _y;
-            double hx = Margin;
-            double rowY = _y;
-            for (int i = 0; i < 12; i++)
-            {
-                DrawShrinkingCenteredHeader(g, h[i], hx, rowY, cw[i], ozetHdrH);
-                hx += cw[i];
-            }
-
-            _y += ozetHdrH;
-            g.DrawLine(TableHeaderPen, Margin, _y, _page.Width.Point - Margin, _y);
-            _y += 4;
-
-            var ozetSıra = 0;
-            foreach (var item in _req.Items)
-            {
-                void DrawOzetDataRow(ExportQuote? sel, bool missingRow)
+                if (UsePerSupplierCopies(_req, _selectedAll.Count))
                 {
-                    ozetSıra++;
-                    double h0 = MeasureTextFormatterHeight(item.Material, _f65, cw[1] - 2, 72, XParagraphAlignment.Left);
-                    double h1 = MeasureTextFormatterHeight(item.Code, _f65, cw[2] - 2, 36);
-                    string cariCell = sel == null ? "—" : MukayeseExportCommon.FormatCariAdiKodu(sel);
-                    double h4 = sel == null
-                        ? 12
-                        : MeasureTextFormatterHeight(cariCell, _f65, cw[5] - 2, 48);
-                    double rowH = Math.Clamp(Math.Max(16, Math.Max(h0, Math.Max(h1, h4)) + 2), 16, 96);
-                    EnsureSpace(rowH + 6);
-
-                    hx = Margin;
-                    rowY = _y;
-                    if (missingRow)
-                        g.DrawRectangle(NoSelectionRowBrush, Margin, rowY, tw, rowH);
-                    DrawStringCenteredCell(g, ozetSıra.ToString(), _f65, XBrushes.Black, new XRect(hx, rowY, cw[0], rowH));
-                    hx += cw[0];
-                    DrawTextWrappedAlignedVerticalCenter(g, item.Material, _f65, XBrushes.Black, new XRect(hx, rowY, cw[1], rowH),
-                        XParagraphAlignment.Left);
-                    hx += cw[1];
-                    DrawTextWrapped(g, item.Code, _f65, XBrushes.Black, new XRect(hx, rowY, cw[2], rowH));
-                    hx += cw[2];
-                    DrawTextWrapped(g, MukayeseExportCommon.FmtDate(item.RequestTerminDate), _f65, XBrushes.Black,
-                        new XRect(hx, rowY, cw[3], rowH));
-                    hx += cw[3];
-                    DrawTextWrapped(g, MukayeseExportCommon.FmtKdv(item.VatRate), _f65, XBrushes.Black,
-                        new XRect(hx, rowY, cw[4], rowH));
-                    hx += cw[4];
-                    if (sel == null)
+                    for (int i = 0; i < _selectedAll.Count; i++)
                     {
-                        DrawTextWrapped(g, "—", _f65, XBrushes.Black, new XRect(hx, rowY, cw[5], rowH));
-                        hx += cw[5];
-                        DrawTextWrapped(g, "—", _f65, XBrushes.Black, new XRect(hx, rowY, cw[6], rowH));
-                        hx += cw[6];
-                        DrawStringCenteredCell(g, MukayeseExportCommon.FormatQty(item.Quantity), _f65, XBrushes.Black,
-                            new XRect(hx, rowY, cw[7], rowH));
-                        hx += cw[7];
-                        DrawStringCenteredCell(g, "—", _f65, XBrushes.Black, new XRect(hx, rowY, cw[8], rowH));
-                        hx += cw[8];
-                        DrawStringCenteredCell(g, item.Unit, _f65, XBrushes.Black, new XRect(hx, rowY, cw[9], rowH));
-                        hx += cw[9];
-                        DrawStringCenteredCell(g, "—", _f65, XBrushes.Black, new XRect(hx, rowY, cw[10], rowH));
-                        hx += cw[10];
-                        DrawStringCenteredCell(g, "—", _f65, XBrushes.Black, new XRect(hx, rowY, cw[11], rowH));
+                        _selectedSuppliers = new List<MukayeseExportCommon.FiyatArastirmaSupplierRow>
+                        {
+                            _selectedAll[i],
+                        };
+                        DrawSingleForm(isAdditionalFormCopy: i > 0);
+                    }
+
+                    return;
+                }
+
+                _selectedSuppliers = _selectedAll;
+                DrawSingleForm(isAdditionalFormCopy: false);
+            }
+
+            void DrawSingleForm(bool isAdditionalFormCopy)
+            {
+                if (isAdditionalFormCopy)
+                    _omitContinuationHeaderOnce = true;
+                NewPage();
+                DrawFirstPageHeader();
+                DrawIntro();
+                DrawQuoteTable();
+                DrawEvaluationParagraph();
+                DrawEconomicSection();
+                DrawSignatureBlock();
+                DrawAttachmentsFooter();
+            }
+
+            void DrawFirstPageHeader()
+            {
+                if (_gfx == null) return;
+                double top = _y;
+                TryDrawLogo(_gfx, _req.LogoBase64, new XRect(Margin, top, LogoWidth, LogoHeight));
+
+                double metaW = ContentWidth - LogoWidth - 12;
+                double headerH = MeasureWrappedHeight(_headerLine, _f9, metaW, 24, XParagraphAlignment.Right);
+                DrawWrapped(_gfx, _headerLine, _f9, new XSolidBrush(MutedColor),
+                    new XRect(Margin + LogoWidth + 12, top, metaW, headerH), XParagraphAlignment.Right);
+
+                double titleY = top + LogoHeight + 8;
+                double titleH = MeasureWrappedHeight(FiyatArastirmaPdfConstants.DocumentTitle, _f14Bold, ContentWidth, 40,
+                    XParagraphAlignment.Center);
+                DrawDocumentTitle(_gfx, FiyatArastirmaPdfConstants.DocumentTitle, _f14Bold, new XSolidBrush(FormText),
+                    new XRect(Margin, titleY, ContentWidth, titleH));
+                _y = titleY + titleH + 14;
+            }
+
+            void DrawIntro()
+            {
+                double h = MeasureWrappedHeight(FiyatArastirmaPdfConstants.IntroParagraph, _f8, ContentWidth - ParagraphIndent, 48);
+                EnsureSpace(h + 10);
+                DrawWrapped(_gfx!, FiyatArastirmaPdfConstants.IntroParagraph, _f8, new XSolidBrush(FormText),
+                    new XRect(Margin + ParagraphIndent, _y, ContentWidth - ParagraphIndent, h));
+                _y += h + 12;
+            }
+
+            void DrawQuoteTable()
+            {
+                double colSira = ContentWidth * 0.10;
+                double colAmount = ContentWidth * 0.22;
+                double colBidder = ContentWidth - colSira - colAmount;
+                double[] cw = { colSira, colBidder, colAmount };
+                string[] headers =
+                {
+                FiyatArastirmaPdfConstants.ColSira,
+                FiyatArastirmaPdfConstants.ColBidder,
+                FiyatArastirmaPdfConstants.ColAmount,
+            };
+                var aligns = new[]
+                {
+                XParagraphAlignment.Center,
+                XParagraphAlignment.Left,
+                XParagraphAlignment.Center,
+            };
+
+                double headerH = MeasureTableHeaderRowHeight(headers, cw, _f8Bold, aligns);
+                EnsureSpace(headerH + TableRowMinHeight * Math.Max(1, _allSuppliers.Count));
+                double x0 = Margin;
+                double tableTop = _y;
+
+                _gfx!.DrawRectangle(TableHeaderFill, x0, tableTop, ContentWidth, headerH);
+                _gfx.DrawLine(TableRulePen, x0, tableTop, x0 + ContentWidth, tableTop);
+                double hx = x0;
+                for (int i = 0; i < headers.Length; i++)
+                {
+                    DrawTableHeaderCell(_gfx, headers[i], hx, tableTop, cw[i], headerH, _f8Bold, aligns[i]);
+                    hx += cw[i];
+                }
+
+                _gfx.DrawLine(TableRulePen, x0, tableTop + headerH, x0 + ContentWidth, tableTop + headerH);
+                _y = tableTop + headerH;
+
+                for (int i = 0; i < _allSuppliers.Count; i++)
+                {
+                    var supplier = _allSuppliers[i];
+                    string bidder = supplier.SupplierDisplay ?? "";
+                    string amount = MukayeseExportCommon.FormatAmountWithCurrency(_req, supplier.TotalAmount);
+                    double rowH = Math.Max(TableRowMinHeight,
+                        Math.Max(
+                            MeasureWrappedHeight(bidder, _f8, cw[1] - 2 * TableCellPadH, 48),
+                            MeasureWrappedHeight(amount, _f8, cw[2] - 2 * TableCellPadH, 24)) + 2 * TableCellPadV);
+                    EnsureSpace(rowH);
+                    double rowY = _y;
+                    var rowBrush = i % 2 == 1 ? TableRowAltFill : TableRowFill;
+                    _gfx.DrawRectangle(rowBrush, x0, rowY, ContentWidth, rowH);
+                    DrawBodyCell((i + 1).ToString(), _f8, x0, rowY, cw[0], rowH, XParagraphAlignment.Center);
+                    DrawBodyCell(bidder, _f8, x0 + cw[0], rowY, cw[1], rowH, XParagraphAlignment.Left);
+                    DrawBodyCell(amount, _f8, x0 + cw[0] + cw[1], rowY, cw[2], rowH, XParagraphAlignment.Center);
+                    _gfx.DrawLine(TableRulePen, x0, rowY + rowH, x0 + ContentWidth, rowY + rowH);
+                    _y += rowH;
+                }
+
+                DrawColumnVerticals(_gfx, x0, tableTop, _y, cw);
+                _y += 14;
+            }
+
+            void DrawEvaluationParagraph()
+            {
+                bool multi = _selectedSuppliers.Count > 1;
+                string text = multi
+                    ? FiyatArastirmaPdfConstants.EvaluationParagraphPlural
+                    : FiyatArastirmaPdfConstants.EvaluationParagraphSingular;
+                double h = MeasureWrappedHeight(text, _f8, ContentWidth - ParagraphIndent, 72);
+                EnsureSpace(h + 12);
+                DrawWrapped(_gfx!, text, _f8, new XSolidBrush(FormText),
+                    new XRect(Margin + ParagraphIndent, _y, ContentWidth - ParagraphIndent, h));
+                _y += h + 14;
+            }
+
+            void DrawEconomicSection()
+            {
+                bool multi = _selectedSuppliers.Count > 1;
+                string title = multi
+                    ? FiyatArastirmaPdfConstants.EconomicOfferTitlePlural
+                    : FiyatArastirmaPdfConstants.EconomicOfferTitleSingular;
+                DrawEconomicTable(multi, title);
+            }
+
+            void DrawEconomicTable(bool multi, string title)
+            {
+                const double labelRatio = 0.30;
+                const double colonRatio = 0.03;
+                double labelW = ContentWidth * labelRatio;
+                double colonW = ContentWidth * colonRatio;
+                double valueAreaW = ContentWidth - labelW - colonW;
+                int valueCols = multi ? Math.Max(1, _selectedSuppliers.Count) : 1;
+                double valueColW = valueAreaW / valueCols;
+
+                var rows = BuildEconomicRows(multi, valueCols);
+                double x0 = Margin;
+                double tableTop = _y;
+
+                double headerH = MeasureTableHeaderRowHeight(
+                    new[] { title },
+                    new[] { ContentWidth },
+                    _f8Bold,
+                    new[] { XParagraphAlignment.Left });
+                EnsureSpace(headerH + TableRowMinHeight * rows.Count);
+
+                _gfx!.DrawRectangle(TableHeaderFill, x0, tableTop, ContentWidth, headerH);
+                _gfx.DrawLine(TableRulePen, x0, tableTop, x0 + ContentWidth, tableTop);
+                DrawTableHeaderCell(_gfx, title, x0, tableTop, ContentWidth, headerH, _f8Bold, XParagraphAlignment.Left);
+                _gfx.DrawLine(TableRulePen, x0, tableTop + headerH, x0 + ContentWidth, tableTop + headerH);
+                _y = tableTop + headerH;
+
+                double valueSplitBottom = tableTop + headerH;
+                for (int rowIndex = 0; rowIndex < rows.Count; rowIndex++)
+                {
+                    var row = rows[rowIndex];
+                    double rowH = Math.Max(TableRowMinHeight, row.Values.Max(v =>
+                        MeasureWrappedHeight(v, _f8,
+                            row.MergeValues ? valueAreaW - 2 * TableCellPadH : valueColW - 2 * TableCellPadH, 48)) + 2 * TableCellPadV);
+                    EnsureSpace(rowH);
+
+                double rowY = _y;
+                    _gfx.DrawRectangle(TableRowFill, x0, rowY, ContentWidth, rowH);
+                    DrawBodyCell(row.Label, _f8Bold, x0, rowY, labelW, rowH, XParagraphAlignment.Left);
+                    DrawBodyCell(":", _f8, x0 + labelW, rowY, colonW, rowH, XParagraphAlignment.Center);
+
+                    if (row.MergeValues)
+                    {
+                        DrawBodyCell(row.Values[0], _f8, x0 + labelW + colonW, rowY, valueAreaW, rowH,
+                            XParagraphAlignment.Left);
                     }
                     else
                     {
-                        DrawTextWrapped(g, cariCell, _f65, XBrushes.Black, new XRect(hx, rowY, cw[5], rowH));
-                        hx += cw[5];
-                        DrawTextWrapped(g, MukayeseExportCommon.FmtDate(sel.QuoteTerminDate), _f65, XBrushes.Black,
-                            new XRect(hx, rowY, cw[6], rowH));
-                        hx += cw[6];
-                        DrawStringCenteredCell(g, MukayeseExportCommon.FormatQty(item.Quantity), _f65, XBrushes.Black,
-                            new XRect(hx, rowY, cw[7], rowH));
-                        hx += cw[7];
-                        DrawStringCenteredCell(g,
-                            MukayeseExportCommon.FormatQty(MukayeseExportCommon.EffectiveAlinacak(sel)), _f65,
-                            XBrushes.Black, new XRect(hx, rowY, cw[8], rowH));
-                        hx += cw[8];
-                        DrawStringCenteredCell(g, item.Unit, _f65, XBrushes.Black, new XRect(hx, rowY, cw[9], rowH));
-                        hx += cw[9];
-                        DrawStringCenteredCell(g, MukayeseExportCommon.FormatIskontoOrani(sel.IskontoOrani), _f65,
-                            XBrushes.Black, new XRect(hx, rowY, cw[10], rowH));
-                        hx += cw[10];
-                        DrawStringCenteredCell(g,
-                            MukayeseExportCommon.FormatMoney(MukayeseExportCommon.SelectedAmount(sel)), _f65,
-                            XBrushes.Black, new XRect(hx, rowY, cw[11], rowH));
+                        for (int i = 0; i < valueCols; i++)
+                        {
+                            string val = i < row.Values.Length ? row.Values[i] : "";
+                            DrawBodyCell(val, _f8, x0 + labelW + colonW + i * valueColW, rowY, valueColW, rowH,
+                                multi ? XParagraphAlignment.Center : XParagraphAlignment.Left);
+                        }
                     }
 
-                    g.DrawLine(LightLinePen, Margin, rowY + rowH, _page.Width.Point - Margin, rowY + rowH);
-                    _y += rowH + 2;
+                    _gfx.DrawLine(TableRulePen, x0, rowY + rowH, x0 + ContentWidth, rowY + rowH);
+                    _y += rowH;
+                    if (!row.MergeValues)
+                        valueSplitBottom = _y;
                 }
 
-                if (MukayeseExportCommon.ItemSelectionMissing(item))
+                // Etiket / iki nokta / dış çerçeve dikeyleri tam yükseklik
+                DrawColumnVerticals(_gfx, x0, tableTop, _y, new[] { labelW, colonW, valueAreaW });
+                // Firma kolon çentikleri yalnızca birleşik olmayan satırlara kadar
+                if (valueCols > 1)
                 {
-                    DrawOzetDataRow(null, true);
-                    continue;
-                }
-
-                if (item.SupplierAllocations is { Count: > 0 } alloc)
-                {
-                    foreach (var a in alloc)
+                    double vx = x0 + labelW + colonW;
+                    for (int i = 0; i < valueCols - 1; i++)
                     {
-                        var sel = item.Quotes.FirstOrDefault(x => x.SupplierId == a.SupplierId);
-                        if (sel != null) DrawOzetDataRow(sel, false);
+                        vx += valueColW;
+                        _gfx.DrawLine(TableRulePen, vx, tableTop, vx, valueSplitBottom);
                     }
+                }
+                _y += 14;
+            }
 
-                    continue;
+            sealed class EconomicRow
+            {
+                public string Label { get; init; } = "";
+                public string[] Values { get; init; } = Array.Empty<string>();
+                public bool MergeValues { get; init; }
+            }
+
+            List<EconomicRow> BuildEconomicRows(bool multi, int valueCols)
+            {
+                if (_selectedSuppliers.Count == 0)
+                {
+                    return new List<EconomicRow>
+                    {
+                        new EconomicRow { Label = FiyatArastirmaPdfConstants.ContractorLabel, Values = new[] { "—" } },
+                        new EconomicRow { Label = FiyatArastirmaPdfConstants.OfferAmountLabel, Values = new[] { "—" } },
+                        new EconomicRow
+                        {
+                            Label = FiyatArastirmaPdfConstants.EvaluationDateLabel,
+                            Values = new[] { _evaluationDate },
+                            MergeValues = multi,
+                        },
+                    };
                 }
 
-                DrawOzetDataRow(MukayeseExportCommon.SelectedQuote(item), false);
+                if (!multi)
+                {
+                    var s = _selectedSuppliers[0];
+                    return new List<EconomicRow>
+                    {
+                        new EconomicRow { Label = FiyatArastirmaPdfConstants.ContractorLabel, Values = new[] { s.SupplierDisplay } },
+                        new EconomicRow
+                        {
+                            Label = FiyatArastirmaPdfConstants.OfferAmountLabel,
+                            Values = new[] { MukayeseExportCommon.FormatAmountWithCurrency(_req, s.TotalAmount) },
+                        },
+                        new EconomicRow
+                        {
+                            Label = FiyatArastirmaPdfConstants.EvaluationDateLabel,
+                            Values = new[] { _evaluationDate },
+                        },
+                    };
+                }
+
+                return new List<EconomicRow>
+                {
+                    new EconomicRow
+                    {
+                        Label = FiyatArastirmaPdfConstants.ContractorLabel,
+                        Values = _selectedSuppliers.Select(s => s.SupplierDisplay).ToArray(),
+                    },
+                    new EconomicRow
+                    {
+                        Label = FiyatArastirmaPdfConstants.OfferAmountLabel,
+                        Values = _selectedSuppliers
+                            .Select(s => MukayeseExportCommon.FormatAmountWithCurrency(_req, s.TotalAmount))
+                            .ToArray(),
+                    },
+                    new EconomicRow
+                    {
+                        Label = FiyatArastirmaPdfConstants.EvaluationDateLabel,
+                        Values = new[] { _evaluationDate },
+                        MergeValues = true,
+                    },
+                };
             }
 
-            double lastOzetDataBottom = _y - 2;
-            DrawColumnVerticals(g, Margin, ozetGridTop, lastOzetDataBottom, cw);
-
-            var grand = _req.SelectedTotal ?? MukayeseExportCommon.SumSelected(_req);
-            const double ozetGapAfterTable = 8;
-            const double ozetGrandRowH = 14;
-            const double ozetGapBeforeDivider = 6;
-            const double ozetGapAfterDivider = 10;
-            EnsureSpace(ozetGapAfterTable + ozetGrandRowH + ozetGapBeforeDivider + ozetGapAfterDivider + 4);
-
-            _y += ozetGapAfterTable;
-            double sumCwLabel = cw.Skip(1).Take(10).Sum();
-            DrawStringVerticalCenterInRect(g, "GENEL TOPLAM (seçilen teklifler)", _f8, XBrushes.Black,
-                new XRect(Margin + cw[0], _y, sumCwLabel, ozetGrandRowH));
-            DrawStringVerticalCenterInRect(g, $"{MukayeseExportCommon.FormatMoney(grand)} {_pdfCurrencySuffix}", _f8Bold,
-                XBrushes.Black, new XRect(Margin + cw[0] + sumCwLabel, _y, cw[11], ozetGrandRowH));
-            _y += ozetGrandRowH + ozetGapBeforeDivider;
-            g.DrawLine(LinePen, Margin, _y, _page!.Width.Point - Margin, _y);
-            _y += ozetGapAfterDivider;
-        }
-
-        void DrawKararSonucuSection()
-        {
-            if (_gfx == null || _page == null) return;
-            var g = _gfx;
-            EnsureSpace(28);
-            _y += 8;
-            g.DrawLine(LinePen, Margin, _y, _page!.Width.Point - Margin, _y);
-            _y += 14;
-
-            string kararMetni = MukayeseExportCommon.DisplayKararSonucu(_req);
-            double kararH = MeasureTextFormatterHeight(kararMetni, _f8, ContentWidth, 180, XParagraphAlignment.Left);
-            kararH = Math.Clamp(kararH + 8, 36, 220);
-            EnsureSpace(kararH + 32);
-            g.DrawString("Karar Sonucu", _f8Bold, XBrushes.Black, new XPoint(Margin, _y));
-            _y += 14;
-            DrawTextWrappedAligned(g, kararMetni, _f8, XBrushes.Black, new XRect(Margin, _y, ContentWidth, kararH),
-                XParagraphAlignment.Left);
-            _y += kararH + 16;
-        }
-
-        void DrawFirmaOzetTable()
-        {
-            if (_gfx == null || _page == null) return;
-            var g = _gfx;
-            double tw = ContentWidth;
-            // # dar; Teklif No tipik TKF... tam sığsın (önceki 0.55 taşıyordu); tutar dar; malzeme hâlâ en geniş
-            // Toplam oran 5.12: 0.20 + 0.86 + 1.12 + 2.00 + 0.94
-            double[] cw = { tw * 0.20 / 5.12, tw * 0.86 / 5.12, tw * 1.12 / 5.12, tw * 2.00 / 5.12, tw * 0.94 / 5.12 };
-
-            EnsureSpace(36);
-            const double firmaHdrH = 28;
-            double firmaGridTop = _y;
-            double hx = Margin;
-            double rowY = _y;
-            DrawShrinkingCenteredHeader(g, "#", hx, rowY, cw[0], firmaHdrH);
-            hx += cw[0];
-            DrawShrinkingCenteredHeader(g, "Cari Adı - Kodu", hx, rowY, cw[1], firmaHdrH);
-            hx += cw[1];
-            DrawShrinkingCenteredHeader(g, "Teklif No", hx, rowY, cw[2], firmaHdrH);
-            hx += cw[2];
-            DrawFirmaOzetMiddleHeader(g, hx, rowY, cw[3], firmaHdrH, _f6Bold);
-            hx += cw[3];
-            DrawShrinkingCenteredHeader(g, $"Tutar ({_pdfCurrencySuffix})", hx, rowY, cw[4], firmaHdrH);
-            _y += firmaHdrH;
-            g.DrawLine(TableHeaderPen, Margin, _y, _page.Width.Point - Margin, _y);
-            _y += 4;
-
-            var supplierGroups = MukayeseExportCommon.EnumerateSelectedItemQuotes(_req)
-                .GroupBy(x => x.Quote.SupplierId)
-                .OrderBy(gr => gr.First().Quote.SupplierName)
-                .ToList();
-
-            if (supplierGroups.Count == 0)
+            static double[] BuildEconomicColumnWidths(double labelW, double colonW, double valueAreaW, double valueColW,
+                int valueCols, bool mergeValues)
             {
-                g.DrawString("Bu dokümanda firmadan seçilmiş kalem yok.", _f7, new XSolidBrush(MutedColor),
-                    new XRect(Margin, _y, tw, 14), XStringFormats.Center);
-                _y += 18;
-                return;
+                if (mergeValues)
+                    return new[] { labelW, colonW, valueAreaW };
+                var widths = new double[2 + valueCols];
+                widths[0] = labelW;
+                widths[1] = colonW;
+                for (int i = 0; i < valueCols; i++)
+                    widths[2 + i] = valueColW;
+                return widths;
             }
 
-            var firmaSıra = 0;
-            foreach (var grp in supplierGroups)
+            void DrawSignatureBlock()
             {
-                firmaSıra++;
-                var q0 = grp.First().Quote;
-                string firmCell = MukayeseExportCommon.FormatCariAdiKodu(q0);
-                var materialsList = string.Join(Environment.NewLine,
-                    grp.Select(x => MukayeseExportCommon.FirmaOzetMalzemeSatir(x.Item, x.Quote)));
-                var rowSum = grp.Sum(x => MukayeseExportCommon.SelectedAmount(x.Quote));
-                string teklifNoCell = MukayeseExportCommon.DisplayTeklifTalepNo(q0);
-                // Firma/Teklif: malzeme ile aynı üst sınır (48 kısaydı; kısa malzeme satırında satır yüksekliği yetmeyip kod kesiliyordu)
-                const double firmaOzetCellMaxH = 140;
-                double matH = MeasureTextFormatterHeight(materialsList, _f65, cw[3] - 2, firmaOzetCellMaxH, XParagraphAlignment.Left);
-                double firmH = MeasureTextFormatterHeight(firmCell, _f65, cw[1] - 2, firmaOzetCellMaxH, XParagraphAlignment.Left);
-                double teklifH = MeasureTextFormatterHeight(teklifNoCell, _f65, cw[2] - 2, firmaOzetCellMaxH, XParagraphAlignment.Center);
-                double rowH = Math.Clamp(Math.Max(18, Math.Max(matH, Math.Max(firmH, teklifH)) + 4), 18, 160);
+                EnsureSpace(66);
+                _y += 20;
+                double half = ContentWidth / 2;
+                string poName = FirstNonEmpty(_req.AlimGorevlisiAdSoyad, _req.AsilGorevli);
+                string gmName = _req.GenelMudurAdi?.Trim() ?? "";
+                var brush = new XSolidBrush(FormText);
 
-                EnsureSpace(rowH + 8);
-                hx = Margin;
-                rowY = _y;
-                DrawStringCenteredCell(g, firmaSıra.ToString(), _f65, XBrushes.Black, new XRect(hx, rowY, cw[0], rowH));
-                hx += cw[0];
-                // Tam hücre yüksekliği + üst hizalı: dikey-ortada contentH küçük kalınca uzun cari satırları kırpılıyordu
-                DrawTextWrappedAligned(g, firmCell, _f65, XBrushes.Black, new XRect(hx + 1, rowY, cw[1] - 2, rowH),
-                    XParagraphAlignment.Left);
-                hx += cw[1];
-                DrawTextWrappedAlignedVerticalCenter(g, teklifNoCell, _f65, XBrushes.Black, new XRect(hx, rowY, cw[2], rowH),
-                    XParagraphAlignment.Center);
-                hx += cw[2];
-                DrawTextWrappedAlignedVerticalCenter(g, materialsList, _f65, XBrushes.Black, new XRect(hx, rowY, cw[3], rowH),
-                    XParagraphAlignment.Left);
-                hx += cw[3];
-                DrawStringCenteredCell(g, MukayeseExportCommon.FormatMoney(rowSum), _f65, XBrushes.Black,
-                    new XRect(hx, rowY, cw[4], rowH));
-                g.DrawLine(LightLinePen, Margin, rowY + rowH, _page.Width.Point - Margin, rowY + rowH);
-                _y += rowH + 4;
+                if (!string.IsNullOrEmpty(poName))
+                {
+                    _gfx!.DrawString(poName, _f8Bold, brush,
+                        new XRect(Margin, _y, half - 8, 14), XStringFormats.TopCenter);
+                }
+
+                if (!string.IsNullOrEmpty(gmName))
+                {
+                    _gfx!.DrawString(gmName, _f8Bold, brush,
+                        new XRect(Margin + half + 8, _y, half - 16, 14), XStringFormats.TopCenter);
+                }
+
+                _y += 16;
+                _gfx!.DrawString(FiyatArastirmaPdfConstants.PurchasingOfficerTitle, _f8, brush,
+                    new XRect(Margin, _y, half - 8, 14), XStringFormats.TopCenter);
+                _gfx.DrawString(FiyatArastirmaPdfConstants.GeneralManagerTitle, _f8, brush,
+                    new XRect(Margin + half + 8, _y, half - 16, 14), XStringFormats.TopCenter);
+                _y += 28;
             }
 
-            double lastFirmaDataBottom = _y - 4;
-            DrawColumnVerticals(g, Margin, firmaGridTop, lastFirmaDataBottom, cw);
+            void DrawAttachmentsFooter()
+            {
+                const double blockH = 34;
+                double bottomY = _page!.Height.Point - Margin - FooterReserve - blockH;
+                var brush = new XSolidBrush(FormText);
 
-            var sumByFirm = supplierGroups.Sum(gr => gr.Sum(x => MukayeseExportCommon.SelectedAmount(x.Quote)));
-            EnsureSpace(20);
-            rowY = _y;
-            const double firmaTotalRowH = 14;
-            DrawStringVerticalCenterInRect(g, "TOPLAM", _f7Bold, XBrushes.Black,
-                new XRect(Margin + cw[0], rowY, cw[1] + cw[2] + cw[3], firmaTotalRowH));
-            DrawStringCenteredCell(g, $"{MukayeseExportCommon.FormatMoney(sumByFirm)} {_pdfCurrencySuffix}", _f7Bold,
-                XBrushes.Black, new XRect(Margin + cw[0] + cw[1] + cw[2] + cw[3], rowY, cw[4], firmaTotalRowH));
-            _y += 18;
+                _gfx!.DrawString(FiyatArastirmaPdfConstants.AttachmentsTitle, _f8, brush,
+                    new XRect(Margin, bottomY, ContentWidth, 12), XStringFormats.TopLeft);
+
+                double ek1Y = bottomY + 14;
+                _gfx.DrawString(FiyatArastirmaPdfConstants.AttachmentEk1, _f8, brush,
+                    new XRect(Margin, ek1Y, ContentWidth * 0.18, 12), XStringFormats.TopLeft);
+                _gfx.DrawString(
+                    FiyatArastirmaPdfConstants.BuildAttachmentDescription(_allSuppliers.Count),
+                    _f8,
+                    brush,
+                    new XRect(Margin, ek1Y, ContentWidth, 12),
+                    XStringFormats.TopRight);
+            }
+
+            static string FirstNonEmpty(params string?[] values)
+            {
+                foreach (var v in values)
+                {
+                    if (!string.IsNullOrWhiteSpace(v))
+                        return v.Trim();
+                }
+
+                return "";
+            }
+
+            void DrawBodyCell(string? text, XFont font, double x, double y, double w, double h,
+                XParagraphAlignment alignment)
+            {
+                var cell = new XRect(
+                    x + TableCellPadH,
+                    y + TableCellPadV,
+                    w - 2 * TableCellPadH,
+                    h - 2 * TableCellPadV);
+                DrawTextWrappedClippedVCentered(_gfx!, text, font, new XSolidBrush(FormText), cell, alignment);
+            }
         }
     }
 }

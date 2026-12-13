@@ -1,20 +1,32 @@
 <Project Sdk="Microsoft.NET.Sdk.Web">
-
   <PropertyGroup>
     <TargetFramework>net9.0</TargetFramework>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
   </PropertyGroup>
-
   <!-- CSP’ye kopyalanacak controller şablonu; bu projede derlenmez -->
   <ItemGroup>
     <Compile Remove="CspReference\TeklifDegerlendirme.Controller.cs" />
+    <Compile Remove="CspReference\Talep.Controller.cs" />
+    <Compile Remove="CspReference\TalepFlowExecute.snippet.cs" />
+    <Compile Remove="CspReference\TeklifVermeExcelExport.snippet.cs" />
+    <Compile Remove="CspReference\TeklifDegerlendirmeFlow.snippet.cs" />
+    <Compile Remove="CspReference\TeklifIstemeFlow.snippet.cs" />
+    <Compile Remove="CspReference\SiparisFlowExecute.snippet.cs" />
+    <Compile Remove="CspReference\SiparisMailTemplate.snippet.cs" />
+    <Compile Remove="CspReference\FaturaFlowExecute.snippet.cs" />
+    <Compile Remove="CspReference\TeslimFow.snippet.cs" />
+    <Compile Remove="scripts/**" />
+    <Compile Remove="CspReference\PdfFontResolver.cs" />
+  </ItemGroup>
+  <ItemGroup>
+    <Content Include="Templates/**" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="asset/fonts/*.ttf" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
   <ItemGroup>
     <PackageReference Include="ClosedXML" Version="0.102.3" />
     <PackageReference Include="DocumentFormat.OpenXml" Version="2.16.0" />
     <PackageReference Include="PDFsharp" Version="6.2.4" />
   </ItemGroup>
-
 </Project>
 

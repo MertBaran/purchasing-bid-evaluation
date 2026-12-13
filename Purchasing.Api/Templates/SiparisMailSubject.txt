@@ -1,0 +1,1 @@
+Sipariş Belgesi — {{VarSiparisNo.Value}} | {{VarFirmaAdi.Value}}

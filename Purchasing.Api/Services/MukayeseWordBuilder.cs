@@ -35,10 +35,8 @@ public static class MukayeseWordBuilder
         if (request.Items[0].Quotes.Count < 1)
             throw new InvalidOperationException("İlk kalemin teklif listesi boş olamaz.");
 
-        string grupText = string.IsNullOrWhiteSpace(request.TeklifGrupNo)
-            ? "—"
-            : request.TeklifGrupNo.Trim();
-        string tarihText = MukayeseExportCommon.FormatDocumentHeaderDate(request.DocumentDate);
+        string headerValuesLine = MukayeseExportCommon.FormatDocumentHeaderValuesLine(request);
+        string metaLine = MukayeseExportCommon.FormatDocumentMetaLine(request);
         string curSuffix = WordCurrencySuffix(request);
 
         using var doc = WordprocessingDocument.Create(stream, WordprocessingDocumentType.Document);
@@ -51,6 +49,15 @@ public static class MukayeseWordBuilder
                 "Satın Alma Teklif Değerlendirme ve Karar Formu",
                 bold: true,
                 fontSizeHalfPoints: 44,
+                spacingAfterTwips: 120));
+
+        body.AppendChild(
+            ParagraphBlock(
+                metaLine,
+                bold: false,
+                fontSizeHalfPoints: 20,
+                colorHex: MutedHex,
+                spacingBeforeTwips: 0,
                 spacingAfterTwips: 200));
 
         var rateNote = (request.CurrencyExchangeRateNote ?? "").Trim();
@@ -74,7 +81,7 @@ public static class MukayeseWordBuilder
         AppendFirmaOzetTable(body, request, curSuffix);
         AppendKararSonucuSection(body, request);
 
-        ApplyHeaderFooterAndSection(main, body, grupText, tarihText);
+        ApplyHeaderFooterAndSection(main, body, headerValuesLine);
 
         main.Document.Save();
     }
@@ -82,8 +89,7 @@ public static class MukayeseWordBuilder
     static void ApplyHeaderFooterAndSection(
         MainDocumentPart main,
         Body body,
-        string grupText,
-        string tarihText)
+        string metaLine)
     {
         var headerPart = main.AddNewPart<HeaderPart>();
         string headerId = main.GetIdOfPart(headerPart);
@@ -95,7 +101,7 @@ public static class MukayeseWordBuilder
                         new FontSize { Val = "18" },
                         new FontSizeComplexScript { Val = "18" },
                         new Color { Val = MutedHex }),
-                    new Text($"Teklif grup no: {grupText}     Tarih: {tarihText}")
+                    new Text(metaLine)
                     {
                         Space = SpaceProcessingModeValues.Preserve,
                     })));
@@ -249,7 +255,7 @@ public static class MukayeseWordBuilder
         string metaR1 =
             $"Tipi: {MukayeseExportCommon.DisplayMetaField(item.ItemType)}     ·     Ana Grubu: {MukayeseExportCommon.DisplayMetaField(item.MainGroup)}     ·     Alt Grubu: {MukayeseExportCommon.DisplayMetaField(item.SubGroup)}";
         string metaR2 =
-            $"Marka: {MukayeseExportCommon.DisplayMetaField(item.Brand)}     ·     Model: {MukayeseExportCommon.DisplayMetaField(item.Model)}     ·     KİK Maddesi: {MukayeseExportCommon.DisplayMetaField(item.KikArticle)}";
+            $"Marka: {MukayeseExportCommon.DisplayMetaField(item.Brand)}     ·     Model: {MukayeseExportCommon.DisplayMetaField(item.Model)}";
         string talepLine = $"Talep No(lar): {MukayeseExportCommon.DisplayRequestNumbers(item)}";
 
         var table = new Table();
@@ -307,7 +313,7 @@ public static class MukayeseWordBuilder
         var headerRow = new TableRow();
         foreach (var h in new[]
                  {
-                     "#", "Cari Adı - Kodu", "Teklif No", "Teklif Miktarı", "Alınacak", "Birim Fiyat", "İskonto %",
+                     "#", "Cari Adı - Kodu", "Teklif No", "Teklif Miktarı", "Alınacak", "Birim Fiyat", "İskonto (%)",
                      toplamHdr, "Teslim",
                      "Seçim",
                  })
@@ -364,7 +370,7 @@ public static class MukayeseWordBuilder
                 spacingAfterTwips: 80));
 
         int totalTeklif = MukayeseExportCommon.CountDistinctSuppliersWithQuotes(request);
-        int gecerliTeklif = MukayeseExportCommon.CountDistinctSuppliersWithValidQuotes(request);
+        int gecerliTeklif = MukayeseExportCommon.CountDistinctSelectedSuppliers(request);
         body.AppendChild(
             ParagraphBlock(
                 $"Toplam teklif sayısı: {totalTeklif}     ·     Geçerli teklif sayısı: {gecerliTeklif}",
@@ -390,8 +396,8 @@ public static class MukayeseWordBuilder
         var headerRow = new TableRow();
         foreach (var h in new[]
                  {
-                     "#", "Malzeme", "Kod", "İstenen Teslim", "KDV", "Anlaşılan Cari", "Teslim", "İhtiyaç",
-                     "Alınacak", "Birim", "İskonto %", "Toplam Tutar",
+                     "#", "Malzeme", "Kod", "İstenen Teslim", "KDV (%)", "Anlaşılan Cari", "Teslim", "İhtiyaç",
+                     "Alınacak", "Birim", "İskonto (%)", "Toplam Tutar",
                  })
             headerRow.AppendChild(OzetDataCell(h, header: true));
 
@@ -608,6 +614,10 @@ public static class MukayeseWordBuilder
         var tcPr = new TableCellProperties();
         if (colSpan > 1)
             tcPr.AppendChild(new GridSpan { Val = colSpan });
+        tcPr.AppendChild(new TableCellVerticalAlignment
+        {
+            Val = center ? TableVerticalAlignmentValues.Center : TableVerticalAlignmentValues.Top,
+        });
         if (header)
             tcPr.AppendChild(new Shading { Val = ShadingPatternValues.Clear, Fill = HeaderFill });
         else if (!string.IsNullOrEmpty(fillHex))

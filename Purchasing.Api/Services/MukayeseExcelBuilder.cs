@@ -15,13 +15,9 @@ public static class MukayeseExcelBuilder
         ExportRequest request,
         XLColor borderGray)
     {
-        string grupText = string.IsNullOrWhiteSpace(request.TeklifGrupNo)
-            ? "—"
-            : request.TeklifGrupNo.Trim();
-        string tarihText = MukayeseExportCommon.FormatDocumentHeaderDate(request.DocumentDate);
         ws.Range(row, 1, row, mergeThroughCol).Merge();
         var cell = ws.Cell(row, 1);
-        cell.Value = $"Teklif grup no: {grupText}     Tarih: {tarihText}";
+        cell.Value = MukayeseExportCommon.FormatDocumentMetaLine(request);
         cell.Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Left;
         cell.Style.Alignment.Vertical = XLAlignmentVerticalValues.Center;
         cell.Style.Alignment.WrapText = true;
@@ -32,7 +28,7 @@ public static class MukayeseExcelBuilder
         cell.Style.Fill.BackgroundColor = XLColor.FromArgb(248, 250, 252);
         cell.Style.Border.OutsideBorder = XLBorderStyleValues.Thin;
         cell.Style.Border.OutsideBorderColor = borderGray;
-        ws.Row(row).Height = 22;
+        ws.Row(row).Height = 28;
     }
 
     /// <summary>TRY dışı seçimde kur + tarih — birleştirilmiş satır; yoksa <paramref name="row"/> aynı kalır.</summary>
@@ -91,7 +87,90 @@ public static class MukayeseExcelBuilder
         cell.Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Center;
     }
 
-    const int KararOzetMalzemeToplamTutariCol = 13;
+    const int KararOzetMalzemeToplamTutariCol = 19;
+    const int KararOzetColCount = 20;
+    const int KararOzetToplamTutarCol = 18;
+    const int KararOzetGerekceCol = 20;
+
+    /// <summary>Kalem bazında birleşik kolonlar (çoklu firma satırında).</summary>
+    static readonly int[] KararOzetItemMergedCols =
+    {
+        2, 3, 4, 5, 6, 7, 8, 9, 10, 11, KararOzetGerekceCol,
+    };
+
+    static void ApplyKararOzetItemStaticColumnsMerge(
+        IXLWorksheet oz,
+        int rowFirst,
+        int rowLast,
+        XLColor borderGray,
+        XLColor? noSelectionFill)
+    {
+        if (rowLast <= rowFirst)
+            return;
+
+        foreach (var col in KararOzetItemMergedCols)
+        {
+            var rng = oz.Range(rowFirst, col, rowLast, col);
+            rng.Merge();
+            var cell = rng.FirstCell();
+            cell.Style.Alignment.Vertical = XLAlignmentVerticalValues.Center;
+            cell.Style.Alignment.WrapText = true;
+            if (col == 11)
+                cell.Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Center;
+            cell.Style.Border.OutsideBorder = XLBorderStyleValues.Thin;
+            cell.Style.Border.OutsideBorderColor = borderGray;
+            cell.Style.Font.FontSize = 9;
+            if (noSelectionFill != null)
+            {
+                cell.Style.Fill.PatternType = XLFillPatternValues.Solid;
+                cell.Style.Fill.BackgroundColor = noSelectionFill;
+            }
+        }
+    }
+
+    static void StyleKararOzetDataRow(IXLWorksheet oz, int row, bool missing, XLColor borderGray, XLColor noSelectionRowBg)
+    {
+        for (int c = 1; c <= KararOzetColCount; c++)
+        {
+            oz.Cell(row, c).Style.Border.OutsideBorder = XLBorderStyleValues.Thin;
+            oz.Cell(row, c).Style.Border.OutsideBorderColor = borderGray;
+            oz.Cell(row, c).Style.Font.FontSize = 9;
+            oz.Cell(row, c).Style.Alignment.WrapText = true;
+            if (missing)
+            {
+                oz.Cell(row, c).Style.Fill.PatternType = XLFillPatternValues.Solid;
+                oz.Cell(row, c).Style.Fill.BackgroundColor = noSelectionRowBg;
+            }
+        }
+    }
+
+    static void WriteKararOzetItemStaticCells(IXLWorksheet oz, int row, ExportItem item)
+    {
+        oz.Cell(row, 2).Value = item.Material;
+        oz.Cell(row, 3).Value = item.Code;
+        oz.Cell(row, 4).Value = MukayeseExportCommon.DisplayMetaField(item.ItemType);
+        oz.Cell(row, 5).Value = MukayeseExportCommon.DisplayMetaField(item.Brand);
+        oz.Cell(row, 6).Value = MukayeseExportCommon.DisplayMetaField(item.Model);
+        oz.Cell(row, 7).Value = MukayeseExportCommon.DisplayMetaField(item.MainGroup);
+        oz.Cell(row, 8).Value = MukayeseExportCommon.DisplayMetaField(item.SubGroup);
+        oz.Cell(row, 9).Value = MukayeseExportCommon.DisplayRequestNumbersExcel(item);
+        oz.Cell(row, 10).Value = MukayeseExportCommon.FmtDateTime(item.RequestTerminDate);
+        var kdvNum = MukayeseExportCommon.TryParseKdvPercent(item.VatRate);
+        if (kdvNum.HasValue)
+        {
+            oz.Cell(row, 11).Value = kdvNum.Value;
+            oz.Cell(row, 11).Style.NumberFormat.Format = ExcelFormatPlainNumber();
+        }
+        else
+        {
+            oz.Cell(row, 11).Value = "—";
+        }
+
+        oz.Cell(row, 11).Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Center;
+        oz.Cell(row, 11).Style.Alignment.Vertical = XLAlignmentVerticalValues.Center;
+
+        oz.Cell(row, KararOzetGerekceCol).Value = MukayeseExportCommon.DisplayJustificationExcel(item);
+    }
 
     /// <summary>Karar Özeti: malzeme bazında seçilen satır tutarları toplamı (PDF/Word ile aynı), malzeme satır yüksekliği kadar birleştirilmiş hücre.</summary>
     static void ApplyKararOzetMalzemeToplamTutariMergedCell(
@@ -126,6 +205,86 @@ public static class MukayeseExcelBuilder
         cell.Style.Border.OutsideBorder = XLBorderStyleValues.Thin;
         cell.Style.Border.OutsideBorderColor = borderGray;
         cell.Style.Font.FontSize = 9;
+    }
+
+    static void StyleFirmaOzetSupplierRow(IXLWorksheet oz, int row, XLColor borderGray)
+    {
+        for (int c = 1; c <= 5; c++)
+        {
+            oz.Cell(row, c).Style.Border.OutsideBorder = XLBorderStyleValues.Thin;
+            oz.Cell(row, c).Style.Border.OutsideBorderColor = borderGray;
+            oz.Cell(row, c).Style.Font.FontSize = 9;
+            oz.Cell(row, c).Style.Alignment.WrapText = true;
+        }
+    }
+
+    static void MergeFirmaOzetSupplierIdentityColumns(
+        IXLWorksheet oz,
+        int rowFirst,
+        int rowLast,
+        XLColor borderGray)
+    {
+        if (rowLast <= rowFirst)
+            return;
+
+        foreach (var col in new[] { 1, 2, 3 })
+        {
+            var rng = oz.Range(rowFirst, col, rowLast, col);
+            rng.Merge();
+            var cell = rng.FirstCell();
+            cell.Style.Alignment.Vertical = XLAlignmentVerticalValues.Center;
+            cell.Style.Alignment.WrapText = true;
+            cell.Style.Border.OutsideBorder = XLBorderStyleValues.Thin;
+            cell.Style.Border.OutsideBorderColor = borderGray;
+            if (col is 1 or 3)
+                cell.Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Center;
+        }
+    }
+
+    /// <summary>Firma özet alt tablosu: aynı cariden alınan her malzeme ayrı satır.</summary>
+    static void AppendFirmaOzetSupplierBlock(
+        IXLWorksheet oz,
+        ref int r,
+        int firmaSira,
+        IReadOnlyList<(ExportItem Item, ExportQuote Quote)> entries,
+        XLColor borderGray)
+    {
+        if (entries.Count == 0)
+            return;
+
+        var q0 = entries[0].Quote;
+        var firmCell = MukayeseExportCommon.FormatCariAdiKodu(q0);
+        var teklifNo = MukayeseExportCommon.DisplayTeklifTalepNo(q0);
+        var blockStart = r;
+
+        for (var i = 0; i < entries.Count; i++)
+        {
+            var (item, quote) = entries[i];
+
+            if (i == 0)
+            {
+                oz.Cell(r, 1).Value = firmaSira;
+                oz.Cell(r, 1).Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Center;
+                oz.Cell(r, 2).Value = firmCell;
+                oz.Cell(r, 3).Value = teklifNo;
+                oz.Cell(r, 3).Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Center;
+            }
+
+            oz.Cell(r, 4).Value = MukayeseExportCommon.FirmaOzetMalzemeSatir(item, quote);
+            oz.Cell(r, 4).Style.Alignment.WrapText = true;
+            oz.Cell(r, 5).Value = MukayeseExportCommon.SelectedAmount(quote);
+            oz.Cell(r, 5).Style.NumberFormat.Format = "#,##0.00";
+            oz.Cell(r, 5).Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Right;
+
+            StyleFirmaOzetSupplierRow(oz, r, borderGray);
+            oz.Row(r).AdjustToContents();
+            if (oz.Row(r).Height < 28)
+                oz.Row(r).Height = 28;
+
+            r++;
+        }
+
+        MergeFirmaOzetSupplierIdentityColumns(oz, blockStart, r - 1, borderGray);
     }
 
     public static void Write(Stream stream, ExportRequest request)
@@ -177,7 +336,7 @@ public static class MukayeseExcelBuilder
             throw new InvalidOperationException("İlk kalemin teklif listesi boş olamaz.");
 
         const int leftCols = 5;
-        const int colsPerSupplier = 6;
+        const int colsPerSupplier = 7;
 
         string SupplierTitle(int i) => i < refQuotes.Count && !string.IsNullOrWhiteSpace(refQuotes[i].SupplierName)
             ? refQuotes[i].SupplierName
@@ -227,7 +386,7 @@ public static class MukayeseExcelBuilder
 
         string[] supHdr =
         {
-            "Teklif Miktarı", "Alınacak", "Birim Fiyat", "İskonto %", "Toplam Tutar", "Seçim",
+            "Teklif Miktarı", "Alınacak", "Birim Fiyat", "İskonto (%)", "Toplam Tutar", "Teslim", "Seçim",
         };
         for (int s = 0; s < nSup; s++)
         {
@@ -366,7 +525,9 @@ public static class MukayeseExcelBuilder
                 }
                 else
                 {
-                    totalCell.Value = "—";
+                    var displayTotal = quote.Total > 0 ? quote.Total : quote.LineTotalAdjusted;
+                    totalCell.Value = displayTotal;
+                    totalCell.Style.NumberFormat.Format = "#,##0.00";
                     totalCell.Style.Font.Bold = false;
                 }
 
@@ -375,6 +536,16 @@ public static class MukayeseExcelBuilder
                 totalCell.Style.Font.FontSize = 9;
                 totalCell.Style.Border.OutsideBorder = XLBorderStyleValues.Thin;
                 totalCell.Style.Border.OutsideBorderColor = borderGray;
+                col++;
+
+                var terminCell = ws.Cell(row, col);
+                terminCell.Value = MukayeseExportCommon.FmtDateTime(quote.QuoteTerminDate);
+                terminCell.Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Center;
+                terminCell.Style.Alignment.Vertical = XLAlignmentVerticalValues.Center;
+                terminCell.Style.Alignment.WrapText = true;
+                terminCell.Style.Font.FontSize = 9;
+                terminCell.Style.Border.OutsideBorder = XLBorderStyleValues.Thin;
+                terminCell.Style.Border.OutsideBorderColor = borderGray;
                 col++;
 
                 var selectCell = ws.Cell(row, col);
@@ -471,8 +642,10 @@ public static class MukayeseExcelBuilder
             totalValueCell.Style.Font.Bold = true;
             totalValueCell.Style.Font.FontColor = XLColor.FromArgb(26, 26, 26);
 
+            ws.Cell(row, c0 + 5).Value = string.Empty;
+
             var selSum = MukayeseExportCommon.SelectedTotalForSupplier(request, sid);
-            var selCell = ws.Cell(row, c0 + 5);
+            var selCell = ws.Cell(row, c0 + 6);
             if (selSum > 0)
             {
                 selCell.Value = selSum;
@@ -533,6 +706,7 @@ public static class MukayeseExcelBuilder
         ws.Row(3).Height = 22;
         for (int rr = 4; rr <= row; rr++)
             ws.Row(rr).Height = 28;
+
     }
 
     static void WriteOzetSheet(IXLWorkbook wb, ExportRequest request)
@@ -542,28 +716,28 @@ public static class MukayeseExcelBuilder
         var noSelectionRowBg = XLColor.FromArgb(255, 235, 238);
 
         var oz = wb.Worksheets.Add("Karar Özeti");
-        const int ozColCount = 13;
         int r = 1;
         oz.Cell(r, 1).Value = "Karar Özeti";
         oz.Cell(r, 1).Style.Font.FontSize = 14;
         oz.Cell(r, 1).Style.Font.Bold = true;
         r++;
-        oz.Range(r, 1, r, ozColCount).Merge();
+        oz.Range(r, 1, r, KararOzetColCount).Merge();
         oz.Cell(r, 1).Value =
-            $"Toplam teklif sayısı: {MukayeseExportCommon.CountDistinctSuppliersWithQuotes(request)}     ·     Geçerli teklif sayısı: {MukayeseExportCommon.CountDistinctSuppliersWithValidQuotes(request)}";
+            $"Toplam teklif sayısı: {MukayeseExportCommon.CountDistinctSuppliersWithQuotes(request)}     ·     Geçerli teklif sayısı: {MukayeseExportCommon.CountDistinctSelectedSuppliers(request)}";
         oz.Cell(r, 1).Style.Font.FontSize = 9;
         oz.Cell(r, 1).Style.Font.FontColor = XLColor.FromArgb(97, 97, 97);
         oz.Cell(r, 1).Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Left;
         oz.Row(r).Height = 18;
         r++;
-        WriteDocumentMetaRow(oz, r, ozColCount, request, borderGray);
+        WriteDocumentMetaRow(oz, r, KararOzetColCount, request, borderGray);
         r++;
-        r = AppendCurrencyExchangeRateRowIfAny(oz, r, ozColCount, request, borderGray);
+        r = AppendCurrencyExchangeRateRowIfAny(oz, r, KararOzetColCount, request, borderGray);
 
         string[] h1 =
         {
-            "#", "Malzeme", "Kod", "İstenen Teslim", "KDV (%)", "Anlaşılan Cari", "Teslim", "İhtiyaç", "Alınacak",
-            "Birim", "İskonto %", "Toplam Tutar", "Malzeme Toplamı",
+            "#", "Malzeme", "Kod", "Tipi", "Marka", "Model", "Ana Grup", "Alt Grup", "Talep No(lar)",
+            "İstenen Teslim", "KDV (%)", "Anlaşılan Cari", "Teslim", "İhtiyaç", "Alınacak", "Birim",
+            "İskonto (%)", "Toplam Tutar", "Malzeme Toplamı", "Gerekçe",
         };
         for (int c = 0; c < h1.Length; c++)
         {
@@ -588,60 +762,33 @@ public static class MukayeseExcelBuilder
                 oz.Cell(r, 1).Value = ozetSıra;
                 oz.Cell(r, 1).Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Center;
                 oz.Cell(r, 1).Style.Alignment.Vertical = XLAlignmentVerticalValues.Center;
-                oz.Cell(r, 2).Value = item.Material;
-                oz.Cell(r, 3).Value = item.Code;
-                oz.Cell(r, 4).Value = MukayeseExportCommon.FmtDate(item.RequestTerminDate);
-                var kdvNum = MukayeseExportCommon.TryParseKdvPercent(item.VatRate);
-                if (kdvNum.HasValue)
-                {
-                    var kv = kdvNum.Value;
-                    oz.Cell(r, 5).Value = kv;
-                    oz.Cell(r, 5).Style.NumberFormat.Format = ExcelFormatPlainNumber();
-                }
-                else
-                {
-                    oz.Cell(r, 5).Value = "—";
-                }
+                WriteKararOzetItemStaticCells(oz, r, item);
 
                 if (sel == null)
                 {
-                    oz.Cell(r, 6).Value = "—";
-                    oz.Cell(r, 7).Value = "—";
-                    SetExcelQtyCell(oz.Cell(r, 8), item.Quantity);
-                    oz.Cell(r, 9).Clear(XLClearOptions.Contents);
-                    oz.Cell(r, 10).Value = item.Unit;
-                    oz.Cell(r, 11).Clear(XLClearOptions.Contents);
                     oz.Cell(r, 12).Value = "—";
+                    oz.Cell(r, 13).Value = "—";
+                    SetExcelQtyCell(oz.Cell(r, 14), item.Quantity);
+                    oz.Cell(r, 15).Clear(XLClearOptions.Contents);
+                    oz.Cell(r, 16).Value = item.Unit;
+                    oz.Cell(r, 17).Clear(XLClearOptions.Contents);
+                    oz.Cell(r, KararOzetToplamTutarCol).Value = "—";
                 }
                 else
                 {
-                    oz.Cell(r, 6).Value = MukayeseExportCommon.FormatCariAdiKodu(sel);
-                    oz.Cell(r, 7).Value = MukayeseExportCommon.FmtDate(sel.QuoteTerminDate);
-                    SetExcelQtyCell(oz.Cell(r, 8), item.Quantity);
-                    SetExcelQtyCell(oz.Cell(r, 9), MukayeseExportCommon.EffectiveAlinacak(sel));
-                    oz.Cell(r, 10).Value = item.Unit;
-                    SetExcelIskontoPercentCell(oz.Cell(r, 11), sel.IskontoOrani);
-                    oz.Cell(r, 12).Value = sel.LineTotalAdjusted;
-                    oz.Cell(r, 12).Style.NumberFormat.Format = "#,##0.00";
+                    oz.Cell(r, 12).Value = MukayeseExportCommon.FormatCariAdiKodu(sel);
+                    oz.Cell(r, 13).Value = MukayeseExportCommon.FmtDateTime(sel.QuoteTerminDate);
+                    SetExcelQtyCell(oz.Cell(r, 14), item.Quantity);
+                    SetExcelQtyCell(oz.Cell(r, 15), MukayeseExportCommon.EffectiveAlinacak(sel));
+                    oz.Cell(r, 16).Value = item.Unit;
+                    SetExcelIskontoPercentCell(oz.Cell(r, 17), sel.IskontoOrani);
+                    oz.Cell(r, 17).Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Center;
+                    oz.Cell(r, 17).Style.Alignment.Vertical = XLAlignmentVerticalValues.Center;
+                    oz.Cell(r, KararOzetToplamTutarCol).Value = sel.LineTotalAdjusted;
+                    oz.Cell(r, KararOzetToplamTutarCol).Style.NumberFormat.Format = "#,##0.00";
                 }
 
-                for (int c = 1; c <= 12; c++)
-                {
-                    oz.Cell(r, c).Style.Border.OutsideBorder = XLBorderStyleValues.Thin;
-                    oz.Cell(r, c).Style.Border.OutsideBorderColor = borderGray;
-                    oz.Cell(r, c).Style.Font.FontSize = 9;
-                    oz.Cell(r, c).Style.Alignment.WrapText = true;
-                }
-
-                if (missing)
-                {
-                    for (int c = 1; c <= 12; c++)
-                    {
-                        oz.Cell(r, c).Style.Fill.PatternType = XLFillPatternValues.Solid;
-                        oz.Cell(r, c).Style.Fill.BackgroundColor = noSelectionRowBg;
-                    }
-                }
-
+                StyleKararOzetDataRow(oz, r, missing, borderGray, noSelectionRowBg);
                 r++;
             }
 
@@ -649,6 +796,7 @@ public static class MukayeseExcelBuilder
             {
                 var blockStart = r;
                 WriteOzetRow(null, true);
+                ApplyKararOzetItemStaticColumnsMerge(oz, blockStart, r - 1, borderGray, noSelectionRowBg);
                 ApplyKararOzetMalzemeToplamTutariMergedCell(oz, blockStart, r - 1, true, null, borderGray, noSelectionRowBg);
                 continue;
             }
@@ -665,6 +813,7 @@ public static class MukayeseExcelBuilder
                 if (r > blockStart)
                 {
                     var malzemeToplamTutari = MukayeseExportCommon.SelectedLineTotalForItem(item);
+                    ApplyKararOzetItemStaticColumnsMerge(oz, blockStart, r - 1, borderGray, null);
                     ApplyKararOzetMalzemeToplamTutariMergedCell(oz, blockStart, r - 1, false, malzemeToplamTutari, borderGray, null);
                 }
 
@@ -675,6 +824,7 @@ public static class MukayeseExcelBuilder
                 var blockStart = r;
                 WriteOzetRow(MukayeseExportCommon.SelectedQuote(item), false);
                 var malzemeToplamTutari = MukayeseExportCommon.SelectedLineTotalForItem(item);
+                ApplyKararOzetItemStaticColumnsMerge(oz, blockStart, r - 1, borderGray, null);
                 ApplyKararOzetMalzemeToplamTutariMergedCell(oz, blockStart, r - 1, false, malzemeToplamTutari, borderGray, null);
             }
         }
@@ -683,19 +833,22 @@ public static class MukayeseExcelBuilder
         oz.Cell(r, 1).Value = "";
         oz.Cell(r, 1).Style.Fill.PatternType = XLFillPatternValues.Solid;
         oz.Cell(r, 1).Style.Fill.BackgroundColor = headerBg;
-        oz.Range(r, 2, r, 11).Merge();
+        oz.Range(r, 2, r, KararOzetToplamTutarCol - 1).Merge();
         oz.Cell(r, 2).Value = "GENEL TOPLAM (seçilen teklifler)";
         oz.Cell(r, 2).Style.Font.Bold = true;
         oz.Cell(r, 2).Style.Fill.PatternType = XLFillPatternValues.Solid;
         oz.Cell(r, 2).Style.Fill.BackgroundColor = headerBg;
-        oz.Cell(r, 12).Value = grand;
-        oz.Cell(r, 12).Style.NumberFormat.Format = "#,##0.00";
-        oz.Cell(r, 12).Style.Font.Bold = true;
-        oz.Cell(r, 12).Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Right;
-        oz.Cell(r, 13).Clear(XLClearOptions.Contents);
-        oz.Cell(r, 13).Style.Fill.PatternType = XLFillPatternValues.Solid;
-        oz.Cell(r, 13).Style.Fill.BackgroundColor = headerBg;
-        for (int c = 1; c <= 13; c++)
+        oz.Cell(r, KararOzetToplamTutarCol).Value = grand;
+        oz.Cell(r, KararOzetToplamTutarCol).Style.NumberFormat.Format = "#,##0.00";
+        oz.Cell(r, KararOzetToplamTutarCol).Style.Font.Bold = true;
+        oz.Cell(r, KararOzetToplamTutarCol).Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Right;
+        oz.Cell(r, KararOzetMalzemeToplamTutariCol).Clear(XLClearOptions.Contents);
+        oz.Cell(r, KararOzetMalzemeToplamTutariCol).Style.Fill.PatternType = XLFillPatternValues.Solid;
+        oz.Cell(r, KararOzetMalzemeToplamTutariCol).Style.Fill.BackgroundColor = headerBg;
+        oz.Cell(r, KararOzetGerekceCol).Clear(XLClearOptions.Contents);
+        oz.Cell(r, KararOzetGerekceCol).Style.Fill.PatternType = XLFillPatternValues.Solid;
+        oz.Cell(r, KararOzetGerekceCol).Style.Fill.BackgroundColor = headerBg;
+        for (int c = 1; c <= KararOzetColCount; c++)
         {
             oz.Cell(r, c).Style.Border.OutsideBorder = XLBorderStyleValues.Thin;
             oz.Cell(r, c).Style.Border.OutsideBorderColor = borderGray;
@@ -719,12 +872,9 @@ public static class MukayeseExcelBuilder
 
         r++;
 
-        var supplierGroups = request.Items
-            .Select(i => (Item: i, Q: MukayeseExportCommon.SelectedQuote(i)))
-            .Where(x => x.Q != null)
-            .Select(x => (x.Item, Q: x.Q!))
-            .GroupBy(x => x.Q.SupplierId)
-            .OrderBy(g => g.First().Q.SupplierName)
+        var supplierGroups = MukayeseExportCommon.EnumerateSelectedItemQuotes(request)
+            .GroupBy(x => x.Quote.SupplierId)
+            .OrderBy(g => g.First().Quote.SupplierName)
             .ToList();
 
         if (supplierGroups.Count == 0)
@@ -736,35 +886,14 @@ public static class MukayeseExcelBuilder
         }
         else
         {
-            var firmaSıra = 0;
-            foreach (var g in supplierGroups)
-            {
-                firmaSıra++;
-                var q0 = g.First().Q;
-                string firmCell = MukayeseExportCommon.FormatCariAdiKodu(q0);
-                var materialsList = string.Join(Environment.NewLine,
-                    g.Select(x => MukayeseExportCommon.FirmaOzetMalzemeSatir(x.Item, x.Q)));
-                var rowSum = g.Sum(x => MukayeseExportCommon.SelectedAmount(x.Q));
-                oz.Cell(r, 1).Value = firmaSıra;
-                oz.Cell(r, 1).Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Center;
-                oz.Cell(r, 2).Value = firmCell;
-                oz.Cell(r, 3).Value = MukayeseExportCommon.DisplayTeklifTalepNo(q0);
-                oz.Cell(r, 3).Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Center;
-                oz.Cell(r, 4).Value = materialsList;
-                oz.Cell(r, 4).Style.Alignment.WrapText = true;
-                oz.Cell(r, 5).Value = rowSum;
-                oz.Cell(r, 5).Style.NumberFormat.Format = "#,##0.00";
-                oz.Cell(r, 5).Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Right;
-                for (int c = 1; c <= 5; c++)
+                var firmaSıra = 0;
+                foreach (var g in supplierGroups)
                 {
-                    oz.Cell(r, c).Style.Border.OutsideBorder = XLBorderStyleValues.Thin;
-                    oz.Cell(r, c).Style.Border.OutsideBorderColor = borderGray;
+                    firmaSıra++;
+                    AppendFirmaOzetSupplierBlock(oz, ref r, firmaSıra, g.ToList(), borderGray);
                 }
 
-                r++;
-            }
-
-            var sumByFirm = supplierGroups.Sum(g => g.Sum(x => MukayeseExportCommon.SelectedAmount(x.Q)));
+            var sumByFirm = supplierGroups.Sum(g => g.Sum(x => MukayeseExportCommon.SelectedAmount(x.Quote)));
             oz.Cell(r, 1).Value = "";
             oz.Cell(r, 1).Style.Fill.PatternType = XLFillPatternValues.Solid;
             oz.Cell(r, 1).Style.Fill.BackgroundColor = headerBg;
@@ -786,12 +915,12 @@ public static class MukayeseExcelBuilder
 
         r += 2;
 
-        oz.Range(r, 1, r, ozColCount).Merge();
+        oz.Range(r, 1, r, KararOzetColCount).Merge();
         oz.Cell(r, 1).Value = "Karar Sonucu";
         oz.Cell(r, 1).Style.Font.Bold = true;
         oz.Cell(r, 1).Style.Font.FontSize = 10;
         r++;
-        oz.Range(r, 1, r, ozColCount).Merge();
+        oz.Range(r, 1, r, KararOzetColCount).Merge();
         oz.Cell(r, 1).Value = MukayeseExportCommon.DisplayKararSonucu(request);
         oz.Cell(r, 1).Style.Alignment.WrapText = true;
         oz.Cell(r, 1).Style.Alignment.Vertical = XLAlignmentVerticalValues.Top;
@@ -799,17 +928,25 @@ public static class MukayeseExcelBuilder
 
         oz.Column(1).Width = 6;
         oz.Column(2).Width = 28;
-        // Ana tablo: 3=Kod / Firma özeti: 3=Teklif No — dar; 4=İstenen Teslim / firma malzeme metni — geniş
         oz.Column(3).Width = 26;
-        oz.Column(4).Width = 70;
-        oz.Column(5).Width = 14;
-        oz.Column(6).Width = 42;
-        oz.Column(7).Width = 14;
-        oz.Column(8).Width = 11;
-        oz.Column(9).Width = 12;
-        oz.Column(10).Width = 8;
+        oz.Column(4).Width = 12;
+        oz.Column(5).Width = 12;
+        oz.Column(6).Width = 12;
+        oz.Column(7).Width = 12;
+        oz.Column(8).Width = 12;
+        oz.Column(9).Width = 18;
+        oz.Column(10).Width = 14;
         oz.Column(11).Width = 10;
-        oz.Column(12).Width = 16;
+        oz.Column(12).Width = 42;
         oz.Column(13).Width = 14;
+        oz.Column(14).Width = 11;
+        oz.Column(15).Width = 12;
+        oz.Column(16).Width = 8;
+        oz.Column(17).Width = 10;
+        oz.Column(18).Width = 16;
+        oz.Column(19).Width = 14;
+        oz.Column(20).Width = 36;
+        oz.Column(4).Width = Math.Max(oz.Column(4).Width, 48);
+
     }
 }

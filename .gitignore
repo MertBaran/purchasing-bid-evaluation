@@ -34,3 +34,13 @@ npm-debug.log*
 # Test / coverage (if added later)
 TestResults/
 coverage/
+
+# Yerel müşteri projeleri ve üretilmiş örnekler — GitHub'a eklenmez
+/BC_*/
+/.tmp*/
+/Purchasing.Api/output/
+/tools/
+/output/
+/orn*.pdf
+/satin_alma_dashboard_etkilesimli_v2.html
+/ANA*

@@ -6,6 +6,8 @@ import {
   type CurrencyOption,
   Item,
   findQuoteBySupplierId,
+  validateQuoteCurrenciesHaveRates,
+  currencyOptionsToRecord,
 } from "/Components/MukayeseTablosu";
 
 /** MukayeseTablosu: alınacak / çoklu firma / talep tavanı — buradan yönetilir. */
@@ -13,6 +15,8 @@ const mukayeseTablosuFlags: MukayeseTablosuFeatureFlags = {
   enableAlinacakMiktarInput: true,
   enableMultiSupplierSelection: true,
   capAlinacakSumAtTalep: false,
+  readOnly: false,
+  autoSelectMinPriceQuotes: false,
 };
 
 /** API’den virgüllü gelen miktarı tabloya vermeden sayıya çevirir */
@@ -125,6 +129,89 @@ function parseCurrencyOptionsFromExchangeRates(
   return { options };
 }
 
+const FX_CURRENCY_SYMBOLS: Record<string, string> = {
+  TRY: "₺",
+  USD: "$",
+  EUR: "€",
+  GBP: "£",
+};
+
+function parseIsoDateFromExchangeRateRow(
+  row: Record<string, unknown>,
+): string | undefined {
+  const raw =
+    row.ExchangeDate ?? row.exchangeDate ?? row.CreatedDate ?? row.createdDate;
+  if (raw == null) return undefined;
+  const s = String(raw).trim();
+  if (!s) return undefined;
+  const m = s.match(/^(\d{4}-\d{2}-\d{2})/);
+  if (m) return m[1];
+  const d = new Date(s);
+  if (Number.isNaN(d.getTime())) return undefined;
+  const y = d.getFullYear();
+  const mo = String(d.getMonth() + 1).padStart(2, "0");
+  const da = String(d.getDate()).padStart(2, "0");
+  return `${y}-${mo}-${da}`;
+}
+
+/**
+ * `getExchangeRatesToday` → EXCHANGERATES satırları (`CurrencyCode`, `ForexSelling`, …).
+ * `MukayeseTablosu` iç `rate` = 1 / ForexSelling (TRY fiyat → yabancı PB).
+ */
+function parseCurrencyOptionsFromExchangeRatesToday(
+  raw: unknown,
+): { options: CurrencyOption[] } | undefined {
+  if (raw == null || !Array.isArray(raw) || raw.length === 0) {
+    return undefined;
+  }
+
+  const byCode = new Map<string, CurrencyOption>();
+  let fallbackRateDate: string | undefined;
+
+  for (const row of raw) {
+    if (!row || typeof row !== "object") continue;
+    const r = row as Record<string, unknown>;
+    const code = String(r.CurrencyCode ?? r.currencyCode ?? "")
+      .trim()
+      .toUpperCase();
+    if (!code || code === "TRY") continue;
+    const tryPerForexSelling = Number(r.ForexSelling ?? r.forexSelling);
+    if (!Number.isFinite(tryPerForexSelling) || tryPerForexSelling <= 0) {
+      continue;
+    }
+    const rateDate = parseIsoDateFromExchangeRateRow(r);
+    if (rateDate && !fallbackRateDate) fallbackRateDate = rateDate;
+    byCode.set(code, {
+      code,
+      symbol: FX_CURRENCY_SYMBOLS[code] ?? code,
+      rate: 1 / tryPerForexSelling,
+      ...(rateDate ? { rateDate } : {}),
+    });
+  }
+
+  if (byCode.size === 0) return undefined;
+
+  const options: CurrencyOption[] = [
+    {
+      code: "TRY",
+      symbol: "₺",
+      rate: 1,
+      ...(fallbackRateDate ? { rateDate: fallbackRateDate } : {}),
+    },
+  ];
+  for (const code of ["USD", "EUR", "GBP"]) {
+    const opt = byCode.get(code);
+    if (opt) options.push(opt);
+  }
+  for (const [code, opt] of byCode) {
+    if (code !== "USD" && code !== "EUR" && code !== "GBP") {
+      options.push(opt);
+    }
+  }
+
+  return { options };
+}
+
 var quoteTable: MukayeseTablosu;
 
 /** Aynı form + teklif grubu için sekme / tekrar DOMReady’de seçimleri korur */
@@ -136,18 +223,113 @@ let lastMukayeseSelectionState: MukayeseTablosuSelectionState | undefined;
  * Yeni / boş formda false — bellekteki `lastMukayeseSelectionState` ile karışmaz.
  */
 let mukayeseHydrateFromSavedGrid = false;
+let clickedAciklamaYorum = false;
 
 export default class TeklifDegerlendirme extends Form.Designer {
+  async TabsMukayese_OnPropertyChanged(
+    args: Controls.EventArgs.IPropertyChangedEventArgs<any>,
+  ) {
+    //TODO
+    if (args?.name == "selectedIndex") {
+      if (args?.newValue == 3) {
+        clickedAciklamaYorum = true;
+      }
+    }
+  }
+
+  async cboxTeklifGrupNo_OnValueChanged(
+    args: Controls.EventArgs.IPropertyChangedEventArgs<any>,
+  ) {
+    this.tboxteklifGrupNo.value = args.newValue;
+    this.syncMukayeseTeklifGrupNoToDom();
+  }
+
+  /** Mukayese export dosya adı / payload — `data-teklif-grup-no` */
+  private syncMukayeseTeklifGrupNoToDom(): void {
+    const root = this.__form
+      .getDocument()
+      ?.querySelector('[data-qct-root="1"]') as HTMLElement | null;
+    if (!root) return;
+    const v = String(this.tboxteklifGrupNo?.value ?? "").trim();
+    if (v) root.setAttribute("data-teklif-grup-no", v);
+  }
+
+  /** Workflow export — gizli alan `tboxMukayeseExportJson` */
+  syncMukayeseExportJsonToForm(): void {
+    if (!quoteTable) return;
+    this.syncMukayeseItemsFromGridForExport();
+    const payload = quoteTable.getExportData();
+    const json = JSON.stringify(payload);
+    try {
+      const c = (this as any).tboxMukayeseExportJson;
+      if (c != null) {
+        c.value = json;
+        c.text = json;
+      }
+    } catch {
+      // gizli alan yoksa atla
+    }
+  }
+
+  getKikMaddesiForExport(): string {
+    try {
+      const lu = (this as any).luKikMaddesi;
+      const raw = lu?.text ?? lu?.value?.[0] ?? "";
+      return String(raw ?? "").trim();
+    } catch {
+      return "";
+    }
+  }
+
+  getDegerlendirmeBelgeNoForExport(): string {
+    try {
+      const doc = (this as any).docNo;
+      const raw = doc?.text ?? doc?.value ?? "";
+      return String(raw ?? "").trim();
+    } catch {
+      return "";
+    }
+  }
+
+  private applyTalepUniqueIdsToItems(
+    items: Item[],
+    talepRows: Array<{ MalzemeKodu?: string; TalepUniqueId?: string }>,
+  ): void {
+    if (!Array.isArray(talepRows) || talepRows.length === 0) return;
+    const byCode = new Map<string, string[]>();
+    for (const row of talepRows) {
+      const code = this.normalizeText(row.MalzemeKodu);
+      const tid = this.normalizeText(row.TalepUniqueId);
+      if (!code || !tid) continue;
+      const list = byCode.get(code) ?? [];
+      if (!list.some((x) => x.toLowerCase() === tid.toLowerCase())) {
+        list.push(tid);
+      }
+      byCode.set(code, list);
+    }
+    for (const item of items) {
+      const code = this.normalizeText(item.code);
+      const ids = byCode.get(code);
+      if (!ids || ids.length === 0) continue;
+      ids.sort((a, b) => a.localeCompare(b, "tr"));
+      item.requestNumbersList = ids;
+      item.requestNumbers = ids.join(", ");
+    }
+  }
   async dgSecilenTeklifler_OnCellPrepared(
     args: Controls.EventArgs.ICellPreparedEventArgs,
   ) {
-    if (
-      args.column.name === "Gerekce" &&
-      (args.data.Gerekce == null || args.data.Gerekce == "")
-    ) {
-      args.cellElement.style.backgroundColor = "rgba(255, 0, 0, 0.06)";
-      args.cellElement.style.outline = "1px solid rgba(255, 0, 0, 0.25)";
+    if (args.column.name !== "Gerekce") return;
+    if (args.data.Gerekce != null && args.data.Gerekce !== "") return;
+
+    const malzemeKodu = this.normalizeText(args.data.MalzemeKodu);
+    const firmaKodu = this.normalizeText(args.data.FirmaKodu);
+    if (!quoteTable?.isNonOptimalGridSelection(malzemeKodu, firmaKodu)) {
+      return;
     }
+
+    args.cellElement.style.backgroundColor = "rgba(255, 0, 0, 0.06)";
+    args.cellElement.style.outline = "1px solid rgba(255, 0, 0, 0.25)";
   }
 
   async dgComments_OnRowRemoving(
@@ -182,10 +364,107 @@ export default class TeklifDegerlendirme extends Form.Designer {
   async TeklifDegerlendirme_OnBeforeSave(
     args: Controls.EventArgs.IBeforeSaveEventArgs,
   ) {
-    //onchangedeki atama sonrasında beforesavede de ekstra kontrol gerekebilir
+    if (args.triggerKey != 4 && args.triggerKey != 5) {
+      return;
+    }
+    if (!quoteTable) return;
+
+    if (clickedAciklamaYorum != true) {
+      this.showMessage(
+        "Uyarı",
+        `Lütfen devam etmeden önce Açıklama ve Yorumlara göz atınız.`,
+        "Warning",
+      );
+      this.Tab_Aciklamalar.selected = true;
+      clickedAciklamaYorum = true;
+      args.cancel = true;
+      return;
+    }
+    const r = quoteTable.validateSelectionCompleteness();
+    if (!r.isComplete) {
+      const codes = r.missingItems.map((m) => m.code).join(", ");
+      this.showMessage(
+        "Eksik seçim",
+        `Lütfen teklifi olan tüm malzemeler için bir firma seçiniz. Eksik kalem: ${r.missingItemIds.length}. Kodlar: ${codes}`,
+        "Warning",
+      );
+      args.cancel = true;
+      return;
+    }
+
+    const gerekceCheck = this.validateGerekceForNonOptimalSelections();
+    if (!gerekceCheck.ok) {
+      const opt = quoteTable.validateOptimalSelection();
+      const modeLabel = opt.mode === "GENEL" ? "Genel" : "Kısmi";
+      const preview = gerekceCheck.missing.slice(0, 10).join("\n");
+      const more =
+        gerekceCheck.missing.length > 10
+          ? `\n… (+${gerekceCheck.missing.length - 10} satır)`
+          : "";
+      this.showMessage(
+        "Gerekçe zorunlu",
+        `${modeLabel} satın alma kuralına uymayan seçimler için Karar Özeti - Seçilen Teklifler tablosunda Gerekçe girilmelidir:\n${preview}${more}`,
+        "Warning",
+      );
+      args.cancel = true;
+      return;
+    }
+
+    this.syncMukayeseExportJsonToForm();
+  }
+
+  /**
+   * KISMI/GENEL optimal değilse ilgili grid satırlarında Gerekçe dolu olmalı.
+   */
+  private validateGerekceForNonOptimalSelections(): {
+    ok: boolean;
+    missing: string[];
+  } {
+    if (!quoteTable) return { ok: true, missing: [] };
+
+    const rows = this.dgSecilenTeklifler?.rows as unknown[] | undefined;
+    if (!Array.isArray(rows)) {
+      return { ok: false, missing: ["dgSecilenTeklifler okunamadı"] };
+    }
+
+    const missing: string[] = [];
+    for (const row of rows) {
+      const malzemeKodu = this.normalizeText(
+        this.getGridCellValue(row, "MalzemeKodu"),
+      );
+      const firmaKodu = this.normalizeText(
+        this.getGridCellValue(row, "FirmaKodu"),
+      );
+      const malzemeAdi = this.normalizeText(
+        this.getGridCellValue(row, "MalzemeAdi"),
+      );
+      const firmaAdi = this.normalizeText(
+        this.getGridCellValue(row, "FirmaAdi"),
+      );
+      if (!malzemeKodu || !firmaKodu) continue;
+      if (!quoteTable.isNonOptimalGridSelection(malzemeKodu, firmaKodu)) {
+        continue;
+      }
+
+      const gerekce = this.normalizeText(this.getGridCellValue(row, "Gerekce"));
+      if (!gerekce) {
+        const malzemeLabel = malzemeAdi
+          ? `${malzemeKodu} — ${malzemeAdi}`
+          : malzemeKodu;
+        const firmaLabel = firmaAdi ? `${firmaKodu} — ${firmaAdi}` : firmaKodu;
+        missing.push(`Malzeme: ${malzemeLabel} | Firma: ${firmaLabel}`);
+      }
+    }
+
+    return { ok: missing.length === 0, missing };
   }
 
   async TeklifDegerlendirme_OnLoad(_args: Controls.EventArgs.ILoadEventArgs) {
+    if (this.responseParameters) {
+      if (this.responseParameters?.menuParameters?.openView2 == "true") {
+        this.viewModeChange.value = "true";
+      }
+    }
     //await this.tboxteklifGrupNo.setValue(this.responseParameters.prTeklifGrupNo);
     mukayeseHydrateFromSavedGrid = this.hasPersistedMukayeseGridSelection();
     // CORS: tarayıcıdan çapraz origin Ping istekleri bloklanabiliyor — geçici kapalı
@@ -279,6 +558,31 @@ export default class TeklifDegerlendirme extends Form.Designer {
           return undefined;
         });
 
+      const parcalama = await this.fetch
+        .post<any>("DataSource/getTeklifDegerlendirmeKalemParcalama")
+        .catch((e) => {
+          console.log(e);
+          return undefined;
+        });
+
+      const todayExchangeRates = await this.fetch
+        .post<any>("DataSource/getExchangeRatesToday")
+        .catch((e) => {
+          console.log(e);
+          return undefined;
+        });
+
+      const talepRowsResponse = await this.fetch
+        .post<any>("DataSource/getTeklifIstemeMalzemeTalepleri", {
+          prmTeklifGrupNo: teklifGrupNo,
+        })
+        .catch((e) => {
+          console.log(e);
+          return undefined;
+        });
+
+      const tekFirmaCokFirma = parcalama.data?.result?.[0].VALUE;
+
       // --- Parametreler (şimdilik kapalı) ---
       // const parameterResponse = await this.fetch
       //   .post<any>("DataSource/GetMukayeseParameters")
@@ -307,31 +611,58 @@ export default class TeklifDegerlendirme extends Form.Designer {
           ? (rawParams as Record<string, unknown>)
           : {};
 
-      const enableAlinacakMiktarInput = coalesceBool(
+      // 1: tek firma
+      // 2: çok firma
+      const isCokFirma = tekFirmaCokFirma === 2;
+
+      mukayeseTablosuFlags.enableMultiSupplierSelection = isCokFirma;
+      mukayeseTablosuFlags.enableAlinacakMiktarInput = isCokFirma;
+      mukayeseTablosuFlags.capAlinacakSumAtTalep = true;
+      mukayeseTablosuFlags.readOnly = coalesceBool(
         parameters,
-        ["enableAlinacakMiktarInput", "EnableAlinacakMiktarInput"],
-        true,
+        ["readOnly", "ReadOnly"],
+        this.readOnly === true,
       );
-      const enableMultiSupplierSelection = coalesceBool(
+      mukayeseTablosuFlags.autoSelectMinPriceQuotes = coalesceBool(
         parameters,
-        ["enableMultiSupplierSelection", "EnableMultiSupplierSelection"],
-        true,
+        ["autoSelectMinPriceQuotes", "AutoSelectMinPriceQuotes"],
+        mukayeseTablosuFlags.autoSelectMinPriceQuotes === true,
       );
-      const capAlinacakSumAtTalep = coalesceBool(
-        parameters,
-        ["capAlinacakSumAtTalep", "CapAlinacakSumAtTalep"],
-        true,
-      );
-      mukayeseTablosuFlags.enableAlinacakMiktarInput =
-        enableAlinacakMiktarInput ?? true;
-      mukayeseTablosuFlags.enableMultiSupplierSelection =
-        enableMultiSupplierSelection;
-      mukayeseTablosuFlags.capAlinacakSumAtTalep = capAlinacakSumAtTalep;
 
       const firmaRows: MukayeseFirmaRow[] = firmaResponse?.data?.result ?? [];
       const quoteRows: MukayeseQuoteRow[] = quoteResponse?.data?.result ?? [];
 
       const mapped = this.buildMukayeseData(firmaRows, quoteRows);
+      this.applyTalepUniqueIdsToItems(
+        mapped.items,
+        (talepRowsResponse?.data?.result as Array<{
+          MalzemeKodu?: string;
+          TalepUniqueId?: string;
+        }>) ?? [],
+      );
+
+      const defaultCurrency =
+        parseDefaultCurrencyFromParameters(parameters) ?? "TRY";
+      const currencyFromToday = parseCurrencyOptionsFromExchangeRatesToday(
+        todayExchangeRates?.data?.result,
+      );
+      const tryOnlyCurrencies = currencyOptionsToRecord([
+        { code: "TRY", symbol: "₺", rate: 1 },
+      ]);
+      const loadedCurrencies = currencyFromToday
+        ? currencyOptionsToRecord(currencyFromToday.options)
+        : tryOnlyCurrencies;
+      const currencyError = validateQuoteCurrenciesHaveRates(
+        mapped.items,
+        loadedCurrencies,
+        defaultCurrency,
+        defaultCurrency,
+      );
+      if (currencyError) {
+        this.showMessage("Hata", currencyError, "Error");
+        quoteTable = undefined as unknown as MukayeseTablosu;
+        return;
+      }
 
       const table = new MukayeseTablosu(
         this,
@@ -339,32 +670,29 @@ export default class TeklifDegerlendirme extends Form.Designer {
         mukayeseTablosuFlags,
       );
       await table.initialize(this.__form.getDocument());
+      this.syncMukayeseTeklifGrupNoToDom();
 
       quoteTable = table;
 
       table.setSuppliers(mapped.suppliers);
 
-      const defaultCurrency = parseDefaultCurrencyFromParameters(parameters);
-      const currencyFromParams =
-        parseCurrencyOptionsFromMukayeseParameters(parameters);
-      if (currencyFromParams) {
-        table.setCurrencies(currencyFromParams.options, defaultCurrency);
+      if (!currencyFromToday) {
+        table.setCurrencies([{ code: "TRY", symbol: "₺", rate: 1 }], "TRY");
+        table.setCurrencyChangeEnabled(false);
+      } else {
+        table.setCurrencies(currencyFromToday.options, defaultCurrency);
+        table.setCurrencyChangeEnabled(true);
       }
 
-      // Tipik: kur `GetExchangeRates`, başlangıç PB `GetMukayeseParameters` (`defaultCurrency`)
-      // const currencyFromExchange =
-      //   parseCurrencyOptionsFromExchangeRates(rawExchangeRates);
-      // if (currencyFromExchange) {
-      //   table.setCurrencies(currencyFromExchange.options, defaultCurrency);
-      // } else if (currencyFromParams) {
-      //   table.setCurrencies(currencyFromParams.options, defaultCurrency);
-      // }
-
-      table.onSelectionChange = async (selections, selectedTotal, currency) => {
+      table.onSelectionChange = async (
+        selections,
+        selectedTotal,
+        gridDefaultCurrency,
+      ) => {
         console.log("[TeklifDegerlendirme] Seçimler", {
           selections,
           selectedTotal,
-          currency,
+          gridDefaultCurrency,
         });
 
         const gerekceByMalzemeFirma = this.snapshotGerekceFromSecilenGrid();
@@ -426,8 +754,8 @@ export default class TeklifDegerlendirme extends Form.Designer {
             malzemeAdi.text = selection.material;
           }
           if (paraBirimi) {
-            paraBirimi.value = currency;
-            paraBirimi.text = currency;
+            paraBirimi.value = gridDefaultCurrency;
+            paraBirimi.text = gridDefaultCurrency;
           }
           if (alinacak) {
             alinacak.value = selection.alinacakMiktar;
@@ -535,38 +863,107 @@ export default class TeklifDegerlendirme extends Form.Designer {
           console.warn("[TeklifDegerlendirme] Malzeme kartı (kalem yok)");
           return;
         }
-        const docId = item.materialDocumentId;
-        if (docId == null || !Number.isFinite(Number(docId))) {
-          console.warn(
-            "[TeklifDegerlendirme] Bu kalem için ItemMatchId (malzeme doküman id) yok",
-            { itemId: item.id },
-          );
+        if (!item?.code) {
+          this.showMessage("Uyarı", "Malzeme kodu bulunamadı.", "Warning");
           return;
         }
-        this.openForm({
-          typeName: "OpenFormArgs",
-          documentId: String(docId),
-          editable: false,
-          showOn: "panel",
-          size: 2,
-        });
-      };
 
-      table.onOpenTalepForm = () => {
+        const malzemeKodu = this.normalizeText(item.code);
+
         this.createForm({
-          projectName: this.projectName,
-          formName: "TalepList",
+          projectName: "BC_MalzemeYonetimi",
+          formName: "frmMalzemeView",
           typeName: "CreateFormArgs",
-          showOn: "panel",
           size: 2,
+          showOn: "modal",
           parameters: [
             {
-              name: "prmTeklifGrupNo",
+              name: "MALZEMEKODU",
               type: "string",
-              value: String(teklifGrupNo ?? ""),
+              value: malzemeKodu,
             },
           ],
         });
+      };
+
+      table.onOpenTalepForm = async (item) => {
+        if (!item?.code) {
+          this.showMessage("Uyarı", "Malzeme kodu bulunamadı.", "Warning");
+          return;
+        }
+
+        const malzemeKodu = this.normalizeText(item.code);
+        const tanim = this.normalizeText(item.material);
+        const teknik = this.normalizeText(item.technicalDesc);
+        const malzemeAdi = teknik ? `${tanim} - ${teknik}` : tanim;
+
+        const queryResponse = await this.fetch
+          .post<any>("DataSource/getTeklifIstemeMalzemeTalepleri", {
+            prmTeklifGrupNo: this.tboxteklifGrupNo.value,
+          })
+          .catch((e) => {
+            console.log(e);
+            return undefined;
+          });
+
+        const talepQueryResult = queryResponse?.data?.result as
+          | Array<{
+              MalzemeKodu?: string;
+              TalepProcessId?: number | string;
+              TalepRequestId?: number | string;
+            }>
+          | undefined;
+
+        if (!Array.isArray(talepQueryResult)) {
+          this.showMessage("Uyarı", "Talep kayıtları alınamadı.", "Warning");
+          return;
+        }
+
+        const matchedRows = talepQueryResult.filter(
+          (row) => this.normalizeText(row.MalzemeKodu) === malzemeKodu,
+        );
+
+        if (matchedRows.length === 1) {
+          const rowData = matchedRows[0];
+          this.openProcess({
+            typeName: "OpenProcessArgs",
+            processId: String(rowData.TalepProcessId ?? ""),
+            processRequestId: String(rowData.TalepRequestId ?? ""),
+            showOn: "panel",
+            size: 2,
+          });
+        } else if (matchedRows.length > 1) {
+          this.createForm({
+            typeName: "CreateFormArgs",
+            projectName: this.projectName,
+            formName: "TalepList",
+            showOn: "panel",
+            size: 2,
+            parameters: [
+              {
+                type: "string",
+                name: "prmMalzemeTalepRows",
+                value: JSON.stringify(matchedRows),
+              },
+              {
+                type: "string",
+                name: "prmTeklifGrupNo",
+                value: String(this.tboxteklifGrupNo.value ?? ""),
+              },
+              {
+                type: "string",
+                name: "prmMalzemeAdi",
+                value: malzemeAdi,
+              },
+            ],
+          });
+        } else {
+          this.showMessage(
+            "Uyarı",
+            "Bu malzeme koduna ait talep kaydı bulunamadı.",
+            "Warning",
+          );
+        }
       };
 
       if (mukayeseHydrateFromSavedGrid) {
@@ -577,6 +974,8 @@ export default class TeklifDegerlendirme extends Form.Designer {
         mukayeseHydrateFromSavedGrid = false;
       } else if (lastMukayeseSelectionState) {
         table.applySelectionState(lastMukayeseSelectionState);
+      } else {
+        table.applyOptimalSelectionBySatinAlmaYontemi();
       }
       lastMukayeseSelectionState = quoteTable.getSelectionState();
       lastMukayeseTeklifGrupNo = teklifGrupNo;
@@ -777,6 +1176,21 @@ export default class TeklifDegerlendirme extends Form.Designer {
     if (m.subGroup && !item.subGroup) item.subGroup = m.subGroup;
     if (m.brand && !item.brand) item.brand = m.brand;
     if (m.model && !item.model) item.model = m.model;
+    const reqTerm = this.normalizeText(row.RequestTerminDate);
+    if (reqTerm && !this.normalizeText(item.requestTerminDate)) {
+      item.requestTerminDate = reqTerm;
+    }
+    if (
+      (item.vatRate == null ||
+        item.vatRate === "" ||
+        Number.isNaN(Number(item.vatRate))) &&
+      row.KDVOrani != null &&
+      Number.isFinite(Number(row.KDVOrani))
+    ) {
+      item.vatRate = row.KDVOrani;
+    }
+    const teknik = this.normalizeText(row.ItemTechnicalDesc);
+    if (teknik && !item.technicalDesc) item.technicalDesc = teknik;
     if (
       (item.materialDocumentId == null ||
         !Number.isFinite(item.materialDocumentId)) &&
@@ -785,6 +1199,16 @@ export default class TeklifDegerlendirme extends Form.Designer {
     ) {
       item.materialDocumentId = Number(row.ItemMatchId);
     }
+  }
+
+  /** Teknik tanım yoksa en azından MalzemeTanim (ItemDesc) görünsün. */
+  private resolveMukayeseItemMaterial(row: MukayeseQuoteRow): string {
+    return (
+      this.normalizeText(row.ItemName) ||
+      this.normalizeText(row.ItemDesc) ||
+      this.normalizeText(row.ItemTechnicalDesc) ||
+      ""
+    );
   }
 
   private buildMukayeseData(
@@ -838,7 +1262,7 @@ export default class TeklifDegerlendirme extends Form.Designer {
 
     quoteRows.forEach((row, index) => {
       const itemMatchId = this.normalizeText(row.ItemMatchId);
-      const itemName = this.normalizeText(row.ItemName);
+      const itemName = this.resolveMukayeseItemMaterial(row);
       const itemCode = this.normalizeText(row.ItemCode);
       const itemKey = itemMatchId || itemCode || `ROW_${index + 1}`;
 
@@ -852,11 +1276,16 @@ export default class TeklifDegerlendirme extends Form.Designer {
           id: itemMap.size + 1,
           ...(materialDocumentId != null ? { materialDocumentId } : {}),
           material: itemName,
+          ...(this.normalizeText(row.ItemTechnicalDesc)
+            ? { technicalDesc: this.normalizeText(row.ItemTechnicalDesc) }
+            : {}),
           code: itemCode || "-",
           unit: row.Unit || "-",
-          quantity: parseTrQty(row.RequestQuantity ?? row.QuoteQuantity ?? 0),
+          quantity: parseTrQty(
+            row.RequestQuoteQuantity ?? row.QuoteQuantity ?? 0,
+          ),
           requestTerminDate: row.RequestTerminDate || "",
-          vatRate: row.KDVOrani || "",
+          vatRate: row.KDVOrani ?? "",
           quotes: [],
           ...this.itemMetaFromQuoteRow(row),
         });
@@ -908,6 +1337,9 @@ export default class TeklifDegerlendirme extends Form.Designer {
         unitPrice: Number(row.QuoteUnitPrice || 0),
         total: Number(row.TotalPrice || 0),
         quoteTerminDate: row.QuoteTerminDate || "",
+        ...(this.normalizeText(row.Currency)
+          ? { currency: this.normalizeText(row.Currency).toUpperCase() }
+          : {}),
         ...(isk !== undefined ? { iskontoOrani: isk } : {}),
         cariDocumentId,
       });
@@ -962,14 +1394,16 @@ interface MukayeseQuoteRow {
   ItemName: string;
   ItemDesc: string;
   ItemTechnicalDesc: string;
-  RequestQuantity: number;
+  RequestQuoteQuantity: number;
   QuoteQuantity: number;
   Unit: string;
   QuoteUnitPrice: number;
   TotalPrice: number;
   KDVOrani: number;
   Currency?: string;
+  /** SQL ISO offset, örn. `2026-06-24T08:00:00+03:00` */
   RequestTerminDate?: string;
+  /** SQL ISO offset, örn. `2026-06-26T00:20:00+03:00` */
   QuoteTerminDate?: string;
   Dahil?: any;
   ItemType?: string;
@@ -990,6 +1424,7 @@ interface MukayeseQuoteRow {
 //   "enableAlinacakMiktarInput": true,
 //   "enableMultiSupplierSelection": true,
 //   "capAlinacakSumAtTalep": false,
+//   "autoSelectMinPriceQuotes": false,
 //   "defaultCurrency": "TRY"
 // }
 //

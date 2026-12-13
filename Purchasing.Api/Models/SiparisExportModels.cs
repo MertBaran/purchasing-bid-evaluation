@@ -10,13 +10,25 @@ public sealed class SiparisExportRequest
 
     public string? TeklifNo { get; set; }
 
+    /// <summary>Form: <c>tboxTeklifGrupNo</c></summary>
+    public string? TeklifGrupNo { get; set; }
+
+    /// <summary>Form genel teslim tarihi: <c>dtTeslimTarihi</c> (ISO offset, örn. <c>2026-06-24T08:00:00+03:00</c>).</summary>
+    public string? TeslimTarihi { get; set; }
+
+    /// <summary>Sipariş genel para birimi — grid <c>ParaBirimiTEXT</c> (tüm kalemler aynı).</summary>
+    public string? ParaBirimi { get; set; }
+
     /// <summary>Genel açıklama (formun alt metin alanı).</summary>
     public string? GenelAciklama { get; set; }
 
-    /// <summary>
-    /// Bildirim, yasal dayanak, imza şerhi vb. sabit metin; flow/şablon parametresi ile doldurulur.
-    /// </summary>
+    /// <summary>Bildirim / yasal dayanak metni — PDF’te şartlar bölümüne eklenmez; orn-siparis sabit maddeleri kullanılır.</summary>
     public string? SabitMetin { get; set; }
+
+    public string? KikMaddesi { get; set; }
+    /// <summary>PDF imza bloğu — kullanıcı firması (<c>VarusrFirmaAdi</c>).</summary>
+    public string? UsrFirmaAdi { get; set; }
+    public string? GenelMudurAdi { get; set; }
 
     /// <summary>PNG/JPEG base64; isteğe bağlı <c>data:image/png;base64,</c> öneki ile.</summary>
     public string? LogoBase64 { get; set; }
@@ -31,7 +43,19 @@ public sealed class SiparisFirma
     public string? Kod { get; set; }
     public string? Ad { get; set; }
 
-    /// <summary>Yetkili adı; e-posta / telefon tek metinde birleştirilebilir.</summary>
+    /// <summary><c>tboxFirmaAdres</c> veya benzeri.</summary>
+    public string? Adres { get; set; }
+
+    public string? VergiDairesi { get; set; }
+    public string? VergiNo { get; set; }
+
+    /// <summary><c>tboxFirmaYetkiliAdSoyad</c></summary>
+    public string? YetkiliAdSoyad { get; set; }
+
+    /// <summary><c>tboxFirmaYetkilieMail</c></summary>
+    public string? YetkiliEmail { get; set; }
+
+    /// <summary>Eski birleşik alan; yeni alanlar boşsa geriye dönük okuma.</summary>
     public string? Yetkili { get; set; }
 }
 
@@ -40,7 +64,11 @@ public sealed class SiparisLineItem
     /// <summary>Stok / malzeme kodu.</summary>
     public string? Kod { get; set; }
 
+    /// <summary>Grid: <c>MalzemeTanim</c></summary>
     public string? Tanim { get; set; }
+
+    /// <summary>Grid: <c>MalzemeTeknikTanim</c></summary>
+    public string? TeknikTanim { get; set; }
 
     public string? Marka { get; set; }
     public string? Model { get; set; }
@@ -60,7 +88,7 @@ public sealed class SiparisLineItem
 
     public double? SatirToplam { get; set; }
 
-    /// <summary>ISO veya parse edilebilir tarih metni.</summary>
+    /// <summary>Grid satır teslim tarihi: <c>TeslimTarihi</c> (ISO veya parse edilebilir metin).</summary>
     public string? TeslimTarihi { get; set; }
 
     public string? SatirAciklamasi { get; set; }

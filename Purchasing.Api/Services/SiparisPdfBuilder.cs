@@ -1,4 +1,6 @@
 using System;
+using System.Collections.Generic;
+using System.Globalization;
 using System.IO;
 using System.Linq;
 using PdfSharp;
@@ -17,14 +19,47 @@ public static class SiparisPdfBuilder
 {
     static readonly object PdfFontResolverLock = new();
 
+    static string PdfFontFamily => PdfFontResolver.ResolvedFontFamily;
     const double Margin = 40;
     const double FooterReserve = 30;
-    const double TableHeaderRowH = 24;
+    const double LogoWidth = 130;
+    const double LogoHeight = 55;
+    const double FakeBoldOffset = 0.32;
+    const double SectionBlockGap = 12;
+    const double ContactColumnGap = 14;
+    const double TableCellPadH = 3;
+    const double TableCellPadV = 2;
+    const double TableHeaderCellPadV = 1;
+    const double TableHeaderMinHeight = 10;
+    const double TableHeaderMaxHeight = 16;
+    const double TableCellWrapMaxHeight = 240;
+    const double TableRowMinHeight = 16;
+    const double TableRowMaxHeight = 248;
+    const double SignatureSheetWidth = 91.5;
+    const double SignatureColA = 5.875;
+    const double SignatureColB = 32.625;
+    const double SignatureColsCde = 24.625;
+    const double SignatureColFg = 28.375;
+
+    /// <summary>KODU kolonu — en az bu örnek kod tek satırda sığmalı.</summary>
+    const string KodColumnFitSample = "150.01.01.07.0004";
+    const int ColKodIndex = 1;
+    const int ColMalIndex = 2;
+
+    // SIRA, KODU, MAL/HİZMET, MİKTAR, BİRİM, BİRİM FİYAT, TUTAR
+    static readonly double[] ColWeight = new[] { 0.05, 0.17, 0.28, 0.10, 0.08, 0.14, 0.18 };
+    static readonly string[] TableHeaders = new[]
+    {
+        "SIRA", "KODU", "MAL/HİZMET CİNSİ", "MİKTAR", "BİRİM", "BİRİM FİYAT", "TUTAR",
+    };
 
     static readonly XColor MutedColor = XColor.FromArgb(255, 80, 80, 80);
     static readonly XColor FormText = XColor.FromArgb(255, 26, 26, 26);
-    static readonly XPen RulePen = new(XColor.FromArgb(255, 26, 26, 26), 0.85);
     static readonly XPen LightRulePen = new(XColor.FromArgb(255, 190, 190, 190), 0.35);
+    static readonly XBrush PageBackground = new XSolidBrush(XColors.White);
+    static readonly XBrush TableHeaderFill = new XSolidBrush(XColor.FromArgb(255, 241, 240, 220));
+    static readonly XBrush TableRowAltFill = new XSolidBrush(XColor.FromArgb(255, 241, 240, 220));
+    static readonly XBrush TableRowFill = new XSolidBrush(XColors.White);
     static void EnsurePdfFontResolver()
     {
         if (GlobalFontSettings.FontResolver != null)
@@ -72,7 +107,7 @@ public static class SiparisPdfBuilder
             using var gfx = XGraphics.FromPdfPage(page, XGraphicsPdfPageOptions.Append);
             double w = page.Width.Point;
             double h = page.Height.Point;
-            string left = $"Belge no: {req.SiparisNo}    ·    {dateStr}";
+            string left = $"{req.SiparisNo}    ·    {dateStr}";
             string right = $"Sayfa {i + 1} / {total}";
             var rectL = new XRect(Margin, h - Margin - 14, (w - 2 * Margin) * 0.62, 12);
             var rectR = new XRect(Margin + (w - 2 * Margin) * 0.38, h - Margin - 14, (w - 2 * Margin) * 0.62, 12);
@@ -173,15 +208,11 @@ public static class SiparisPdfBuilder
     {
         text ??= "";
         if (string.IsNullOrEmpty(text)) return;
-        var size = g.MeasureString(text, font);
-        double textH = Math.Max(size.Height, font.Size * 1.05);
-        double y = cellRect.Y + Math.Max(0, (cellRect.Height - textH) / 2);
-        var layout = new XRect(cellRect.X, y, cellRect.Width, textH);
         var gs = g.Save();
         try
         {
             g.IntersectClip(cellRect);
-            g.DrawString(text, font, brush, layout, XStringFormats.Center);
+            g.DrawString(text, font, brush, cellRect, XStringFormats.TopCenter);
         }
         finally
         {
@@ -189,14 +220,156 @@ public static class SiparisPdfBuilder
         }
     }
 
-    /// <summary>Tablo başlığı — tüm sütunlarda aynı punto (küçültme yok); dar hücrede satır kırar.</summary>
-    static void DrawTableHeaderCell(XGraphics g, string text, double x, double y, double wCol, double hCell, XFont headFont)
+    static void DrawFakeBoldString(XGraphics g, string? text, XFont font, XBrush brush, XPoint point)
     {
-        const double padH = 3;
-        const double padV = 2;
-        var clipRect = new XRect(x + padH, y + padV, wCol - 2 * padH, hCell - 2 * padV);
-        DrawTextWrappedClippedVCentered(g, text, headFont, new XSolidBrush(FormText), clipRect,
-            XParagraphAlignment.Center);
+        if (string.IsNullOrWhiteSpace(text))
+            return;
+        g.DrawString(text, font, brush, new XPoint(point.X + FakeBoldOffset, point.Y), XStringFormats.TopLeft);
+        g.DrawString(text, font, brush, point, XStringFormats.TopLeft);
+    }
+
+    static void DrawSectionTitleString(XGraphics g, string? text, XFont font, XBrush brush, XPoint point)
+    {
+        if (string.IsNullOrWhiteSpace(text))
+            return;
+        const double d = 0.5;
+        g.DrawString(text, font, brush, new XPoint(point.X + d, point.Y), XStringFormats.TopLeft);
+        g.DrawString(text, font, brush, new XPoint(point.X + d * 0.5, point.Y + 0.12), XStringFormats.TopLeft);
+        g.DrawString(text, font, brush, new XPoint(point.X, point.Y + 0.08), XStringFormats.TopLeft);
+        g.DrawString(text, font, brush, point, XStringFormats.TopLeft);
+    }
+
+    static void DrawFakeBoldWrappedClipped(XGraphics g, string? text, XFont font, XBrush brush, XRect clipRect,
+        XParagraphAlignment alignment)
+    {
+        DrawTextWrappedClipped(g, text, font, brush, clipRect, alignment);
+        DrawTextWrappedClipped(g, text, font, brush,
+            new XRect(clipRect.X + FakeBoldOffset, clipRect.Y, clipRect.Width, clipRect.Height), alignment);
+    }
+
+    static readonly Lazy<XGraphics> SharedMeasureGfx = new(() =>
+    {
+        var doc = new PdfDocument();
+        doc.AddPage();
+        return XGraphics.FromPdfPage(doc.Pages[0]);
+    });
+
+    static double MeasureTextWidth(string text, XFont font) =>
+        SharedMeasureGfx.Value.MeasureString(text, font).Width;
+
+    /// <summary>
+    /// Uzun malzeme kodunu noktadan kırar; devam satırı noktayla başlar (ör. <c>.07.0004</c>).
+    /// </summary>
+    static string WrapCodeAtDots(string? code, XFont font, double maxWidth)
+    {
+        var t = (code ?? "").Trim();
+        if (string.IsNullOrEmpty(t) || t == "—")
+            return t;
+        if (maxWidth < 8)
+            maxWidth = 8;
+        if (MeasureTextWidth(t, font) <= maxWidth)
+            return t;
+
+        var parts = t.Split('.');
+        if (parts.Length <= 1)
+            return WrapHardByWidth(t, font, maxWidth);
+
+        var lines = new List<string>();
+        var current = parts[0];
+        for (int i = 1; i < parts.Length; i++)
+        {
+            var candidate = current + "." + parts[i];
+            if (MeasureTextWidth(candidate, font) <= maxWidth)
+            {
+                current = candidate;
+                continue;
+            }
+
+            if (!string.IsNullOrEmpty(current))
+                lines.Add(current);
+
+            current = "." + parts[i];
+            if (MeasureTextWidth(current, font) > maxWidth)
+            {
+                lines.AddRange(WrapHardByWidth(current, font, maxWidth).Split('\n'));
+                current = "";
+            }
+        }
+
+        if (!string.IsNullOrEmpty(current))
+            lines.Add(current);
+
+        return string.Join("\n", lines);
+    }
+
+    static string WrapHardByWidth(string text, XFont font, double maxWidth)
+    {
+        if (MeasureTextWidth(text, font) <= maxWidth)
+            return text;
+
+        var lines = new List<string>();
+        var current = "";
+        foreach (var ch in text)
+        {
+            var candidate = current + ch;
+            if (current.Length > 0 && MeasureTextWidth(candidate, font) > maxWidth)
+            {
+                lines.Add(current);
+                current = ch.ToString();
+            }
+            else
+            {
+                current = candidate;
+            }
+        }
+
+        if (!string.IsNullOrEmpty(current))
+            lines.Add(current);
+        return string.Join("\n", lines);
+    }
+
+    static void DrawTableHeaderCellStyled(XGraphics g, string text, double x, double y, double wCol, double hCell,
+        XFont font, XParagraphAlignment alignment)
+    {
+        var clipRect = new XRect(
+            x + TableCellPadH,
+            y + TableHeaderCellPadV,
+            wCol - 2 * TableCellPadH,
+            hCell - 2 * TableHeaderCellPadV);
+        DrawFakeBoldWrappedClipped(g, text, font, new XSolidBrush(FormText), clipRect, alignment);
+    }
+
+    static double MeasureTableHeaderRowHeight(string[] headers, double[] colWidths, XFont font,
+        XParagraphAlignment[] alignments)
+    {
+        double h = TableHeaderMinHeight;
+        for (int i = 0; i < headers.Length; i++)
+        {
+            double innerW = Math.Max(8, colWidths[i] - 2 * TableCellPadH);
+            double textH = MeasureTextFormatterHeight(headers[i], font, innerW, 18, alignments[i]);
+            h = Math.Max(h, textH + 2 * TableHeaderCellPadV);
+        }
+
+        return Math.Min(TableHeaderMaxHeight, Math.Ceiling(h));
+    }
+
+    static void DrawFakeBoldInRect(XGraphics g, string? text, XFont font, XBrush brush, XRect rect, XStringFormat format)
+    {
+        if (string.IsNullOrWhiteSpace(text))
+            return;
+        g.DrawString(text, font, brush, new XRect(rect.X + FakeBoldOffset, rect.Y, rect.Width, rect.Height), format);
+        g.DrawString(text, font, brush, rect, format);
+    }
+
+    static void DrawTableHeaderCell(XGraphics g, string text, double x, double y, double wCol, double hCell, XFont headFont)
+        => DrawTableHeaderCellStyled(g, text, x, y, wCol, hCell, headFont, XParagraphAlignment.Center);
+
+    static void BuildColumnLeftEdges(double[] colW, out double[] colLeft)
+    {
+        colLeft = new double[colW.Length];
+        colLeft[0] = Margin;
+        for (int i = 1; i < colW.Length; i++)
+            colLeft[i] = colLeft[i - 1] + colW[i - 1];
     }
 
     static void DrawColumnVerticals(XGraphics g, double left, double top, double bottom, double[] colWidths)
@@ -252,34 +425,53 @@ public static class SiparisPdfBuilder
         XGraphics? _gfx;
         double _y;
         int _tableHeaderDrawnOnPage;
-        double _tableGridTop;
+        double _tableSegmentTop;
         double[] _colW = Array.Empty<double>();
+        double _tableHeaderRowH = 14;
 
         XGraphics Gfx => _gfx!;
 
-        readonly XFont _f7;
         readonly XFont _f8;
         readonly XFont _f8Bold;
-        readonly XFont _f15Bold;
-        /// <summary>Tablo gövdesi — tek punto, tek aile (Arial 7).</summary>
+        readonly XFont _f9;
+        readonly XFont _f12Bold;
+        readonly XFont _f14Bold;
         readonly XFont _tableBody;
-        readonly XFont _tableHead;
+
+        double _contentWidth;
+        double _maxY;
 
         public PdfContext(PdfDocument doc, SiparisExportRequest req)
         {
             _doc = doc;
             _req = req;
             _dateStr = SiparisExportCommon.FormatDocumentDate(req, DateTime.Today);
-            _f7 = new XFont("Arial", 7);
-            _f8 = new XFont("Arial", 8);
-            _f8Bold = new XFont("Arial", 8, XFontStyleEx.Bold);
-            _f15Bold = new XFont("Arial", 15, XFontStyleEx.Bold);
-            _tableBody = new XFont("Arial", 7);
-            _tableHead = new XFont("Arial", 7, XFontStyleEx.Bold);
+            _f8 = new XFont(PdfFontFamily, 8);
+            _f8Bold = new XFont(PdfFontFamily, 8, XFontStyleEx.Bold);
+            _f9 = new XFont(PdfFontFamily, 9);
+            _f12Bold = new XFont(PdfFontFamily, 12, XFontStyleEx.Bold);
+            _f14Bold = new XFont(PdfFontResolver.TitleFontFamily, 14, XFontStyleEx.Bold);
+            _tableBody = new XFont(PdfFontFamily, 7);
+            NewPage(false);
+            _colW = ColWeight.Select(w => w * _contentWidth).ToArray();
+            EnsureKodColumnMinWidth();
         }
 
-        double ContentWidth => _page!.Width.Point - 2 * Margin;
-        double MaxY => _page!.Height.Point - Margin - FooterReserve;
+        void EnsureKodColumnMinWidth()
+        {
+            double needed = MeasureTextWidth(KodColumnFitSample, _tableBody) + 2 * TableCellPadH + 2;
+            if (_colW[ColKodIndex] >= needed)
+                return;
+
+            double deficit = needed - _colW[ColKodIndex];
+            double takeable = Math.Max(0, _colW[ColMalIndex] - _contentWidth * 0.18);
+            double take = Math.Min(deficit, takeable);
+            _colW[ColKodIndex] += take;
+            _colW[ColMalIndex] -= take;
+        }
+
+        double ContentWidth => _contentWidth;
+        double MaxY => _maxY;
 
         public void DisposeGfx() => _gfx?.Dispose();
 
@@ -288,134 +480,178 @@ public static class SiparisPdfBuilder
             _gfx?.Dispose();
             _page = _doc.AddPage();
             _page.Size = PageSize.A4;
-            _page.Orientation = PageOrientation.Landscape;
             _gfx = XGraphics.FromPdfPage(_page);
+            _gfx.DrawRectangle(PageBackground, 0, 0, _page.Width.Point, _page.Height.Point);
+            _contentWidth = _page.Width.Point - 2 * Margin;
+            _maxY = _page.Height.Point - Margin - FooterReserve;
             _y = Margin;
-            _tableHeaderDrawnOnPage = 0;
+            _tableHeaderDrawnOnPage = -1;
+            _tableSegmentTop = _y;
 
             if (continuation)
             {
-                var g = _gfx;
-                string stripe = $"Sipariş belgesi (devam)  ·  No: {_req.SiparisNo}  ·  {_dateStr}";
-                g.DrawString(stripe, _f8, new XSolidBrush(MutedColor), new XPoint(Margin, _y));
-                _y += 18;
-                g.DrawLine(RulePen, Margin, _y, _page.Width.Point - Margin, _y);
-                _y += 12;
+                DrawPageDateTopRight();
+                _y += 4;
             }
             else
             {
-                DrawMainHeader();
+                DrawHeader();
+                DrawDocumentNumbersRow();
+                DrawFirmaBilgileri();
             }
         }
 
-        void DrawMainHeader()
+        void DrawPageDateTopRight()
+        {
+            var brush = new XSolidBrush(MutedColor);
+            var dateRect = new XRect(Margin, _y, ContentWidth, _f8.Height + 2);
+            Gfx.DrawString(_dateStr, _f8, brush, dateRect, XStringFormats.TopRight);
+            _y += _f8.Height + 6;
+        }
+
+        void DrawHeader()
         {
             var g = _gfx!;
-            var page = _page!;
-            double left = Margin;
             double top = _y;
+            TryDrawLogo(g, _req.LogoBase64, new XRect(Margin, top, LogoWidth, LogoHeight));
 
-            const double logoW = 168;
-            const double logoH = 76;
-            var logoRect = new XRect(left, top, logoW, logoH);
-            TryDrawLogo(g, _req.LogoBase64, logoRect);
+            var dateBrush = new XSolidBrush(MutedColor);
+            g.DrawString(_dateStr, _f8, dateBrush,
+                new XRect(Margin, top, ContentWidth, _f8.Height + 2), XStringFormats.TopRight);
 
-            double titleX = left + logoW + 18;
-            double titleY = top + 10;
-            g.DrawString("SİPARİŞ BELGESİ", _f15Bold, new XSolidBrush(FormText), new XPoint(titleX, titleY));
-            g.DrawString(
-                "Satın alma ve tedarik işlemlerine ilişkin kayıt belgesi",
-                _f8,
-                new XSolidBrush(MutedColor),
-                new XPoint(titleX, titleY + 22));
+            double titleWidth = MeasureTextWidth(SiparisPdfConstants.DocumentTitle, _f14Bold);
+            double titleX = (_page!.Width.Point - titleWidth) / 2;
+            DrawSectionTitleString(g, SiparisPdfConstants.DocumentTitle, _f14Bold, new XSolidBrush(FormText),
+                new XPoint(titleX, top + 12));
 
-            _y = top + Math.Max(logoH, 52) + 14;
+            _y = Math.Max(top + LogoHeight, top + 28) + 10;
+        }
 
-            g.DrawLine(RulePen, Margin, _y, page.Width.Point - Margin, _y);
-            _y += 10;
+        void DrawDocumentNumbersRow()
+        {
+            EnsureSpace(14);
+            var brush = new XSolidBrush(FormText);
+            string siparisNo = SiparisExportCommon.Display(_req.SiparisNo);
+            string teklifNo = SiparisExportCommon.Display(_req.TeklifNo);
+            string grupNo = SiparisExportCommon.Display(_req.TeklifGrupNo);
 
-            var textBrush = new XSolidBrush(FormText);
-            var labelBrush = new XSolidBrush(FormText);
-            const double gutter = 16;
-            double half = (ContentWidth - gutter) / 2;
-            double leftColX = Margin;
-            double rightColX = Margin + half + gutter;
-            const double labelW = 82;
-            const double rowSingleH = 11;
-            double yL = _y;
-            double yR = _y;
+            double colW = (ContentWidth - ContactColumnGap) / 2;
+            double leftX = Margin;
+            double rightX = Margin + colW + ContactColumnGap;
 
-            void PairLeft(string label, string value, bool wrap, double valueMaxW, double wrapMaxH)
-            {
-                double rowTop = yL;
-                g.DrawString(label, _f8Bold, labelBrush,
-                    new XRect(leftColX, rowTop, labelW - 2, wrap ? wrapMaxH : rowSingleH), XStringFormats.TopLeft);
-                var v = string.IsNullOrWhiteSpace(value) ? "—" : value.Trim();
-                if (!wrap)
-                {
-                    g.DrawString(v, _f8, textBrush,
-                        new XRect(leftColX + labelW, rowTop, valueMaxW, rowSingleH), XStringFormats.TopLeft);
-                    yL = rowTop + rowSingleH + 5;
-                }
-                else
-                {
-                    double h = MeasureTextFormatterHeight(v, _f8, valueMaxW, wrapMaxH);
-                    h = Math.Max(h, rowSingleH);
-                    DrawTextWrappedClipped(g, v, _f8, textBrush,
-                        new XRect(leftColX + labelW, rowTop, valueMaxW, h), XParagraphAlignment.Left);
-                    yL = rowTop + h + 6;
-                }
-            }
+            DrawFakeBoldString(Gfx, $"{SiparisPdfConstants.SiparisNoLabel} {siparisNo}", _f8Bold, brush,
+                new XPoint(leftX, _y));
 
-            void PairRight(string label, string value, bool wrap, double valueMaxW, double wrapMaxH)
-            {
-                double rowTop = yR;
-                g.DrawString(label, _f8Bold, labelBrush,
-                    new XRect(rightColX, rowTop, labelW - 2, wrap ? wrapMaxH : rowSingleH), XStringFormats.TopLeft);
-                var v = string.IsNullOrWhiteSpace(value) ? "—" : value.Trim();
-                if (!wrap)
-                {
-                    g.DrawString(v, _f8, textBrush,
-                        new XRect(rightColX + labelW, rowTop, valueMaxW, rowSingleH), XStringFormats.TopLeft);
-                    yR = rowTop + rowSingleH + 5;
-                }
-                else
-                {
-                    double h = MeasureTextFormatterHeight(v, _f8, valueMaxW, wrapMaxH);
-                    h = Math.Max(h, rowSingleH);
-                    DrawTextWrappedClipped(g, v, _f8, textBrush,
-                        new XRect(rightColX + labelW, rowTop, valueMaxW, h), XParagraphAlignment.Left);
-                    yR = rowTop + h + 6;
-                }
-            }
+            string teklifGrupValue = $"{teklifNo} / {grupNo}";
+            DrawFakeBoldString(Gfx, $"{SiparisPdfConstants.TeklifGrupNoHeaderLabel} {teklifGrupValue}", _f8Bold, brush,
+                new XPoint(rightX, _y));
 
-            double valWLeft = half - labelW - 4;
-            double valWRight = half - labelW - 4;
+            _y += _f8Bold.Height + SectionBlockGap;
+        }
 
-            PairLeft("Sipariş No:", _req.SiparisNo, false, valWLeft, 20);
-            PairRight("Tarih:", _dateStr, false, valWRight, 20);
+        void DrawFirmaBilgileri()
+        {
+            EnsureSpace(28);
+            var brush = new XSolidBrush(FormText);
+            DrawFakeBoldString(Gfx, SiparisPdfConstants.FirmSectionHeader, _f12Bold, brush, new XPoint(Margin, _y));
+            _y += _f12Bold.Height + 2;
 
-            PairLeft("Teklif No:", SiparisExportCommon.Display(_req.TeklifNo), false, valWLeft, 20);
-            yL = yR = Math.Max(yL, yR);
+            string sirketAdi = BuildSirketAdi();
+            string adres = SiparisExportCommon.Display(_req.Firma.Adres);
+            string vergi = SiparisExportCommon.BuildTaxLine(_req.Firma);
 
-            string unvan = SiparisExportCommon.Display(_req.Firma.Ad);
+            double colW = (ContentWidth - ContactColumnGap) / 2;
+            double leftX = Margin;
+            double rightX = Margin + colW + ContactColumnGap;
+
+            EnsureSpace(56);
+            double rowStart = _y;
+            double leftH = DrawColumnField(leftX, rowStart, colW, SiparisPdfConstants.SirketAdiLabel, sirketAdi);
+            double rightH = DrawColumnField(rightX, rowStart, colW, SiparisPdfConstants.TaxInfoLabel, vergi);
+            _y = rowStart + Math.Max(leftH, rightH) + 4;
+
+            EnsureSpace(36);
+            _y += DrawColumnField(Margin, _y, ContentWidth, SiparisPdfConstants.AddressLabel, adres) + 4;
+        }
+
+        string BuildSirketAdi()
+        {
+            var ad = (_req.Firma.Ad ?? "").Trim();
             var kod = (_req.Firma.Kod ?? "").Trim();
-            string firmaGosterim = string.IsNullOrEmpty(kod) ? unvan : $"{unvan}  ({kod})";
-            PairLeft("Tedarikçi:", firmaGosterim, true, valWLeft, 56);
+            if (string.IsNullOrEmpty(ad) && string.IsNullOrEmpty(kod))
+                return "";
+            if (string.IsNullOrEmpty(kod))
+                return ad;
+            if (string.IsNullOrEmpty(ad))
+                return kod;
+            return $"{ad} - {kod}";
+        }
 
-            PairRight("Yetkili:", SiparisExportCommon.Display(_req.Firma.Yetkili), true, valWRight, 56);
+        double DrawColumnField(double x, double y, double width, string label, string value)
+        {
+            var brush = new XSolidBrush(FormText);
+            var v = string.IsNullOrWhiteSpace(value) ? "—" : value.Trim();
+            double labelH = MeasureTextFormatterHeight(label, _f8Bold, width, 24);
+            DrawFakeBoldWrappedClipped(Gfx, label, _f8Bold, brush, new XRect(x, y, width, labelH),
+                XParagraphAlignment.Left);
 
-            _y = Math.Max(yL, yR) + 8;
-            g.DrawLine(LightRulePen, Margin, _y, page.Width.Point - Margin, _y);
-            _y += 14;
+            double vy = y + labelH + 1;
+            double valueH = Math.Max(10, MeasureTextFormatterHeight(v, _f8, width, 56));
+            DrawTextWrappedClipped(Gfx, v, _f8, brush, new XRect(x, vy, width, valueH), XParagraphAlignment.Left);
+            return labelH + 1 + valueH;
+        }
+
+        void DrawTableSectionTitle()
+        {
+            EnsureSpace(22);
+            double titleWidth = MeasureTextWidth(SiparisPdfConstants.TableTitle, _f9);
+            double titleX = (_page!.Width.Point - titleWidth) / 2;
+            DrawSectionTitleString(Gfx, SiparisPdfConstants.TableTitle, _f9, new XSolidBrush(FormText),
+                new XPoint(titleX, _y));
+            _y += 16;
         }
 
         public void DrawDocument()
         {
-            NewPage(false);
+            DrawTableSectionTitle();
             DrawTable();
-            DrawGenelAciklama();
-            DrawSabitMetin();
+            DrawTotals();
+            DrawClosingParagraph();
+            DrawSignatureBlock();
+        }
+
+        void DrawClosingParagraph()
+        {
+            _y += SectionBlockGap;
+            var text = string.IsNullOrWhiteSpace(_req.SabitMetin)
+                ? SiparisPdfConstants.DefaultClosingParagraph
+                : _req.SabitMetin.Trim();
+            var brush = new XSolidBrush(FormText);
+            var paragraphs = text.Replace("\r\n", "\n").Split('\n');
+
+            for (int i = 0; i < paragraphs.Length; i++)
+            {
+                var paragraph = paragraphs[i];
+                if (string.IsNullOrWhiteSpace(paragraph))
+                {
+                    _y += 4;
+                    continue;
+                }
+
+                // Uzun satırlarda kesilmeyi önlemek için pay; kısa satırlarda sıkı tut.
+                double measured = MeasureTextFormatterHeight(paragraph, _f8, ContentWidth, 200);
+                double heuristic = HeuristicWrappedHeight(paragraph, _f8, ContentWidth, 200);
+                bool multiLine = Math.Max(measured, heuristic) > _f8.Size * 1.6;
+                double lineH = multiLine
+                    ? Math.Max(measured, heuristic) + 6
+                    : Math.Max(_f8.Height + 1, measured);
+                EnsureSpace(lineH + 2);
+                DrawTextWrapped(Gfx, paragraph, _f8, brush,
+                    new XRect(Margin, _y, ContentWidth, lineH));
+                _y += lineH + (i < paragraphs.Length - 1 ? 2 : 0);
+            }
+
+            _y += 8;
         }
 
         void EnsureSpace(double h)
@@ -426,220 +662,198 @@ public static class SiparisPdfBuilder
                 NewPage(true);
         }
 
+        double TableCellInnerWidth(int colIndex) => _colW[colIndex] - 2 * TableCellPadH;
+
+        void FlushTableSegmentVerticals(double yBottom)
+        {
+            double x = Margin;
+            for (int i = 0; i <= _colW.Length; i++)
+            {
+                Gfx.DrawLine(LightRulePen, x, _tableSegmentTop, x, yBottom);
+                if (i < _colW.Length)
+                    x += _colW[i];
+            }
+        }
+
+        static string FormatMiktar(double? miktar) =>
+            miktar.HasValue ? miktar.Value.ToString("N2", CultureInfo.GetCultureInfo("tr-TR")) : "";
+
+        string[] BuildRowCells(int sira, SiparisLineItem line) => new[]
+        {
+            sira.ToString(CultureInfo.InvariantCulture),
+            WrapCodeAtDots(SiparisExportCommon.Display(line.Kod), _tableBody, TableCellInnerWidth(ColKodIndex)),
+            SiparisExportCommon.FormatMalHizmetCinsi(line),
+            FormatMiktar(line.Miktar),
+            SiparisExportCommon.Display(line.Birim),
+            SiparisExportCommon.FormatMoney(line.BirimFiyat),
+            SiparisExportCommon.FormatMoney(line.SatirToplam),
+        };
+
         void DrawTable()
         {
             var lines = _req.Lines;
             if (lines.Count == 0)
             {
-                _gfx!.DrawString("Kalem satırı bulunmamaktadır.", _f8, new XSolidBrush(MutedColor), new XPoint(Margin, _y));
+                Gfx.DrawString("Kalem satırı bulunmamaktadır.", _f8, new XSolidBrush(MutedColor), new XPoint(Margin, _y));
                 _y += 20;
                 return;
             }
 
-            // Açıklama daraltıldı (sarma); Kod/Tanım genişletildi — toplam 1.0
-            // KDV / İskonto başlıkları ("KDV(%)", "İskonto(%)") dar sütunda kırpılmasın diye 8–9 geniş tutulur.
-            double[] ratios =
-            {
-                0.028, 0.092, 0.118, 0.050, 0.050, 0.040, 0.036, 0.078, 0.052, 0.066, 0.084, 0.054, 0.252,
-            };
-            double sum = ratios.Sum();
-            _colW = ratios.Select(r => ContentWidth * r / sum).ToArray();
-
             DrawTableHeaderRow();
-            _tableGridTop = _y - TableHeaderRowH;
 
-            int tableStartPage = _doc.PageCount;
             for (int i = 0; i < lines.Count; i++)
             {
-                var line = lines[i];
                 int sira = i + 1;
-                double rowH = MeasureTableRowHeight(line);
+                double rowH = MeasureTableRowHeight(lines[i]);
+
+                if (_y + rowH + 4 > MaxY && _y > _tableSegmentTop + _tableHeaderRowH)
+                    FlushTableSegmentVerticals(_y);
+
                 EnsureSpace(rowH + 4);
                 if (_tableHeaderDrawnOnPage != _doc.PageCount)
                     DrawTableHeaderRow();
 
-                DrawTableDataRow(sira, line, rowH);
+                DrawTableDataRow(sira, lines[i], rowH);
                 _y += rowH;
-                _gfx!.DrawLine(LightRulePen, Margin, _y, _page!.Width.Point - Margin, _y);
+                Gfx.DrawLine(LightRulePen, Margin, _y, _page!.Width.Point - Margin, _y);
                 _y += 2;
             }
 
-            DrawTableGrandTotals(lines);
-
-            double tableBottom = _y - 2;
-
-            if (_doc.PageCount == tableStartPage)
-                DrawColumnVerticals(Gfx, Margin, _tableGridTop, tableBottom, _colW);
-        }
-
-        void DrawTableGrandTotals(System.Collections.Generic.IReadOnlyList<SiparisLineItem> lines)
-        {
-            if (lines.Count == 0) return;
-
-            var sums = lines
-                .GroupBy(l =>
-                {
-                    var p = (l.ParaBirimi ?? "").Trim();
-                    return string.IsNullOrEmpty(p) ? "TRY" : p;
-                })
-                .Select(g => (Code: g.Key, Sum: g.Sum(x => x.SatirToplam ?? 0)))
-                .OrderBy(x => x.Code, StringComparer.OrdinalIgnoreCase)
-                .ToList();
-
-            const double totalsRowH = 20;
-            var brush = new XSolidBrush(FormText);
-
-            foreach (var s in sums)
-            {
-                EnsureSpace(totalsRowH + 10);
-                double y0 = _y;
-                Gfx.DrawLine(new XPen(FormText, 0.95), Margin, y0, _page!.Width.Point - Margin, y0);
-                _y += 5;
-                double y = _y;
-                double x = Margin;
-
-                x += _colW[0];
-                DrawTextWrappedClippedVCentered(Gfx, "TOPLAM", _tableHead, brush,
-                    new XRect(x + 3, y + 2, _colW[1] - 6, totalsRowH - 4), XParagraphAlignment.Left);
-                x += _colW[1];
-                string sub = $"({s.Code})";
-                DrawTextWrappedClippedVCentered(Gfx, sub, _tableHead, brush,
-                    new XRect(x + 3, y + 2, _colW[2] - 6, totalsRowH - 4), XParagraphAlignment.Left);
-                x += _colW[2];
-                for (int c = 3; c < 10; c++)
-                    x += _colW[c];
-
-                string amt = SiparisExportCommon.FormatMoneyWithCurrency(s.Sum, s.Code);
-                DrawCellCenterClipped(Gfx, amt, _tableHead, brush, new XRect(x + 1, y + 1, _colW[10] - 2, totalsRowH - 2));
-
-                _y = y + totalsRowH + 4;
-            }
+            FlushTableSegmentVerticals(_y - 2);
         }
 
         double MeasureTableRowHeight(SiparisLineItem line)
         {
-            double[] cw = _colW;
-            const double pad = 3;
-            double inner(int i) => Math.Max(8, cw[i] - 2 * pad);
+            var cells = BuildRowCells(0, line);
+            double hm = 0;
+            for (int i = 0; i < cells.Length; i++)
+            {
+                var align = i == 0 || i >= 3 ? XParagraphAlignment.Center : XParagraphAlignment.Left;
+                double h = MeasureTextFormatterHeight(cells[i], _tableBody, TableCellInnerWidth(i),
+                    TableCellWrapMaxHeight, align);
+                hm = Math.Max(hm, h);
+            }
 
-            // Sütun başına üst sınır; Açıklama çok satıra yayılabilir
-            const double maxH = 220;
-            double hKod = MeasureTextFormatterHeight(SiparisExportCommon.Display(line.Kod), _tableBody, inner(1), maxH);
-            double hTan = MeasureTextFormatterHeight(SiparisExportCommon.Display(line.Tanim), _tableBody, inner(2), maxH);
-            double hMar = MeasureTextFormatterHeight(SiparisExportCommon.Display(line.Marka), _tableBody, inner(3), maxH);
-            double hMod = MeasureTextFormatterHeight(SiparisExportCommon.Display(line.Model), _tableBody, inner(4), maxH);
-            double hAck = MeasureTextFormatterHeight(SiparisExportCommon.Display(line.SatirAciklamasi), _tableBody,
-                inner(12), maxH);
-            double hm = Math.Max(hKod, Math.Max(hTan, Math.Max(hMar, Math.Max(hMod, hAck))));
             double numericRow = Math.Max(_tableBody.Size * 1.35, 11);
-            return Math.Clamp(Math.Max(numericRow, hm + 2 * pad), 16, 200);
+            return Math.Clamp(Math.Max(numericRow, hm + 2 * TableCellPadV), TableRowMinHeight, TableRowMaxHeight);
+        }
+
+        double MeasureTableHeaderRowHeightLocal()
+        {
+            double h = TableHeaderMinHeight;
+            for (int i = 0; i < TableHeaders.Length; i++)
+            {
+                var align = i >= 3 ? XParagraphAlignment.Center : XParagraphAlignment.Left;
+                double textH = MeasureTextFormatterHeight(
+                    TableHeaders[i], _tableBody, TableCellInnerWidth(i), 18, align);
+                h = Math.Max(h, textH + 2 * TableHeaderCellPadV);
+            }
+
+            return Math.Min(TableHeaderMaxHeight, Math.Ceiling(h));
         }
 
         void DrawTableHeaderRow()
         {
-            EnsureSpace(TableHeaderRowH + 8);
-            var page = _page!;
+            _tableHeaderRowH = MeasureTableHeaderRowHeightLocal();
+            EnsureSpace(_tableHeaderRowH + 8);
             double x = Margin;
             double y = _y;
-            string[] hdr =
+            Gfx.DrawRectangle(TableHeaderFill, Margin, y, ContentWidth, _tableHeaderRowH);
+            Gfx.DrawLine(LightRulePen, Margin, y, _page!.Width.Point - Margin, y);
+
+            for (int i = 0; i < TableHeaders.Length; i++)
             {
-                "Sıra No", "Kod", "Tanım", "Marka", "Model", "Miktar", "Birim", "Birim Fiyat", "KDV(%)", "İskonto(%)",
-                "Toplam Tutar", "Teslim", "Açıklama",
-            };
-            for (int i = 0; i < hdr.Length; i++)
-            {
-                DrawTableHeaderCell(Gfx, hdr[i], x, y, _colW[i], TableHeaderRowH, _tableHead);
+                var clipRect = new XRect(x + TableCellPadH, y + TableHeaderCellPadV, _colW[i] - 2 * TableCellPadH,
+                    _tableHeaderRowH - 2 * TableHeaderCellPadV);
+                var align = i >= 3 ? XParagraphAlignment.Center : XParagraphAlignment.Left;
+                DrawFakeBoldWrappedClipped(Gfx, TableHeaders[i], _tableBody, new XSolidBrush(FormText), clipRect, align);
                 x += _colW[i];
             }
 
-            Gfx.DrawLine(RulePen, Margin, y + TableHeaderRowH, page.Width.Point - Margin, y + TableHeaderRowH);
-            _y += TableHeaderRowH;
+            Gfx.DrawLine(LightRulePen, Margin, y + _tableHeaderRowH, _page.Width.Point - Margin, y + _tableHeaderRowH);
+            _tableSegmentTop = y;
+            _y += _tableHeaderRowH;
             _tableHeaderDrawnOnPage = _doc.PageCount;
         }
 
         void DrawTableDataRow(int sira, SiparisLineItem line, double rowH)
         {
+            var cells = BuildRowCells(sira, line);
             double x = Margin;
             double y = _y;
+            var rowBrush = sira % 2 == 0 ? TableRowAltFill : TableRowFill;
+            Gfx.DrawRectangle(rowBrush, Margin, y, ContentWidth, rowH);
             var textBrush = new XSolidBrush(FormText);
-            var para = string.IsNullOrWhiteSpace(line.ParaBirimi) ? "TRY" : line.ParaBirimi!.Trim();
-            const double ph = 3;
-            const double pv = 2;
-            DrawCellCenterClipped(Gfx, sira.ToString(), _tableBody, textBrush,
-                new XRect(x + ph, y + pv, _colW[0] - 2 * ph, rowH - 2 * pv));
-            x += _colW[0];
-            DrawTextWrappedClippedVCentered(Gfx, SiparisExportCommon.Display(line.Kod), _tableBody, textBrush,
-                new XRect(x + ph, y + pv, _colW[1] - 2 * ph, rowH - 2 * pv), XParagraphAlignment.Left);
-            x += _colW[1];
-            DrawTextWrappedClippedVCentered(Gfx, SiparisExportCommon.Display(line.Tanim), _tableBody, textBrush,
-                new XRect(x + ph, y + pv, _colW[2] - 2 * ph, rowH - 2 * pv), XParagraphAlignment.Left);
-            x += _colW[2];
-            DrawTextWrappedClippedVCentered(Gfx, SiparisExportCommon.Display(line.Marka), _tableBody, textBrush,
-                new XRect(x + ph, y + pv, _colW[3] - 2 * ph, rowH - 2 * pv), XParagraphAlignment.Left);
-            x += _colW[3];
-            DrawTextWrappedClippedVCentered(Gfx, SiparisExportCommon.Display(line.Model), _tableBody, textBrush,
-                new XRect(x + ph, y + pv, _colW[4] - 2 * ph, rowH - 2 * pv), XParagraphAlignment.Left);
-            x += _colW[4];
-            DrawCellCenterClipped(Gfx, SiparisExportCommon.FormatQty(line.Miktar), _tableBody, textBrush,
-                new XRect(x + ph, y + pv, _colW[5] - 2 * ph, rowH - 2 * pv));
-            x += _colW[5];
-            DrawCellCenterClipped(Gfx, SiparisExportCommon.Display(line.Birim), _tableBody, textBrush,
-                new XRect(x + ph, y + pv, _colW[6] - 2 * ph, rowH - 2 * pv));
-            x += _colW[6];
-            DrawCellCenterClipped(Gfx, SiparisExportCommon.FormatMoneyWithCurrency(line.BirimFiyat, para), _tableBody,
-                textBrush, new XRect(x + ph, y + pv, _colW[7] - 2 * ph, rowH - 2 * pv));
-            x += _colW[7];
-            DrawCellCenterClipped(Gfx, SiparisExportCommon.FormatPercent(line.KdvYuzde), _tableBody, textBrush,
-                new XRect(x + ph, y + pv, _colW[8] - 2 * ph, rowH - 2 * pv));
-            x += _colW[8];
-            DrawCellCenterClipped(Gfx, SiparisExportCommon.FormatPercent(line.IskontoYuzde), _tableBody, textBrush,
-                new XRect(x + ph, y + pv, _colW[9] - 2 * ph, rowH - 2 * pv));
-            x += _colW[9];
-            DrawCellCenterClipped(Gfx, SiparisExportCommon.FormatMoneyWithCurrency(line.SatirToplam, para), _tableBody,
-                textBrush, new XRect(x + ph, y + pv, _colW[10] - 2 * ph, rowH - 2 * pv));
-            x += _colW[10];
-            DrawCellCenterClipped(Gfx, SiparisExportCommon.FmtLineDate(line.TeslimTarihi), _tableBody, textBrush,
-                new XRect(x + ph, y + pv, _colW[11] - 2 * ph, rowH - 2 * pv));
-            x += _colW[11];
-            DrawTextWrappedClippedVCentered(Gfx, SiparisExportCommon.Display(line.SatirAciklamasi), _tableBody, textBrush,
-                new XRect(x + ph, y + pv, _colW[12] - 2 * ph, rowH - 2 * pv), XParagraphAlignment.Left);
+
+            for (int i = 0; i < cells.Length; i++)
+            {
+                var cell = new XRect(x + TableCellPadH, y + TableCellPadV, _colW[i] - 2 * TableCellPadH,
+                    rowH - 2 * TableCellPadV);
+                var align = i == 0 || i >= 3 ? XParagraphAlignment.Center : XParagraphAlignment.Left;
+                DrawTextWrappedClipped(Gfx, cells[i], _tableBody, textBrush, cell, align);
+                x += _colW[i];
+            }
         }
 
-        void DrawGenelAciklama()
+        void DrawTotals()
         {
-            var text = (_req.GenelAciklama ?? "").Trim();
-            if (string.IsNullOrEmpty(text)) return;
-
-            EnsureSpace(28);
-            _y += 12;
-            const double maxH = 200;
-            double th = MeasureTextFormatterHeight(text, _f8, ContentWidth, maxH, XParagraphAlignment.Left);
-            double blockH = Math.Clamp(th + 4, 20, maxH + 8);
-            EnsureSpace(blockH + 16);
-
-            DrawTextWrapped(Gfx, text, _f8, new XSolidBrush(FormText), new XRect(Margin, _y, ContentWidth, blockH),
-                XParagraphAlignment.Left);
-            _y += blockH + 16;
-        }
-
-        void DrawSabitMetin()
-        {
-            var text = (_req.SabitMetin ?? "").Trim();
-            if (string.IsNullOrEmpty(text)) return;
-
-            EnsureSpace(40);
+            EnsureSpace(52);
             _y += 6;
-            Gfx.DrawLine(LightRulePen, Margin, _y, _page!.Width.Point - Margin, _y);
-            _y += 10;
+            var brush = new XSolidBrush(FormText);
+            const double labelGap = 8;
+            double dipToplam = SiparisExportCommon.SumLineTotals(_req);
+            var pb = SiparisExportCommon.ResolveParaBirimi(_req);
+            string numericTotal = $"{SiparisExportCommon.FormatMoney(dipToplam)} {pb}";
+            string wordsTotal = TurkishMoneyWords.Format(dipToplam, pb);
 
-            const double maxH = 220;
-            double th = MeasureTextFormatterHeight(text, _f7, ContentWidth, maxH, XParagraphAlignment.Left);
-            double blockH = Math.Clamp(th + 6, 24, maxH + 12);
+            double numericLabelW = MeasureTextWidth(SiparisPdfConstants.TotalNumericLabel, _f8Bold) + labelGap;
+            DrawFakeBoldString(Gfx, SiparisPdfConstants.TotalNumericLabel, _f8Bold, brush, new XPoint(Margin, _y));
+            Gfx.DrawString(numericTotal, _f8Bold, brush, new XPoint(Margin + numericLabelW, _y), XStringFormats.TopLeft);
+
+            _y += 12;
+            double wordsLabelW = MeasureTextWidth(SiparisPdfConstants.TotalWordsLabel, _f8Bold) + labelGap;
+            DrawFakeBoldString(Gfx, SiparisPdfConstants.TotalWordsLabel, _f8Bold, brush, new XPoint(Margin, _y));
+            double wordsW = ContentWidth - wordsLabelW;
+            double wordsH = Math.Max(10, MeasureTextFormatterHeight(wordsTotal, _f8Bold, wordsW, 28));
+            DrawTextWrappedClipped(Gfx, wordsTotal, _f8Bold, brush,
+                new XRect(Margin + wordsLabelW, _y, wordsW, wordsH), XParagraphAlignment.Left);
+            _y += Math.Max(12, wordsH);
+        }
+
+        void DrawSignatureBlock()
+        {
+            const double tightLineH = 10;
+            double signX = Margin + ContentWidth *
+                ((SignatureColA + SignatureColB + SignatureColsCde) / SignatureSheetWidth);
+            double signW = ContentWidth * (SignatureColFg / SignatureSheetWidth);
+            var brush = new XSolidBrush(FormText);
+
+            string firmaAdi = SiparisExportCommon.Display(_req.UsrFirmaAdi);
+            string genelMudur = SiparisExportCommon.Display(_req.GenelMudurAdi);
+
+            double blockH = (string.IsNullOrEmpty(firmaAdi) || firmaAdi == "—" ? 0 : tightLineH)
+                + (string.IsNullOrEmpty(genelMudur) || genelMudur == "—" ? 0 : tightLineH * 2)
+                + tightLineH;
             EnsureSpace(blockH + 12);
+            _y += 8;
 
-            DrawTextWrapped(Gfx, text, _f7, new XSolidBrush(MutedColor), new XRect(Margin, _y, ContentWidth, blockH),
-                XParagraphAlignment.Left);
-            _y += blockH + 12;
+            double y = _y;
+            if (!string.IsNullOrEmpty(firmaAdi) && firmaAdi != "—")
+            {
+                DrawFakeBoldInRect(Gfx, firmaAdi, _f8Bold, brush,
+                    new XRect(signX, y, signW, tightLineH), XStringFormats.TopCenter);
+                y += tightLineH;
+            }
+
+            if (!string.IsNullOrEmpty(genelMudur) && genelMudur != "—")
+            {
+                Gfx.DrawString(genelMudur, _f8, brush, new XRect(signX, y, signW, tightLineH), XStringFormats.TopCenter);
+                y += tightLineH;
+            }
+
+            Gfx.DrawString(SiparisPdfConstants.GenelMudurTitle, _f8, brush,
+                new XRect(signX, y, signW, tightLineH), XStringFormats.TopCenter);
+            _y = y + tightLineH + 8;
         }
     }
 }
