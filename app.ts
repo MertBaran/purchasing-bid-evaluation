@@ -1,7 +1,7 @@
 import {
   siparisFormDevModeFromLocation,
   mountSiparisFormDev,
-} from "./siparisFormDev.js";
+} from "./dev/order-form.js";
 
 // Para birimi tanımlamaları
 interface Currency {
@@ -826,12 +826,12 @@ function qctGetElementById(id: string): HTMLElement | null {
   return getQctScope().getElementById(id);
 }
 
-/** Standalone demo: `realcss.css`. Form gömme: `styles.css` (form project). */
-const QCT_APP_STYLESHEET = "realcss.css";
+/** Standalone demo: `styles.css`. Form gömme: `form/styles.css`. */
+const QCT_APP_STYLESHEET = "styles.css";
 
 /**
  * Mukayese içeriğini Shadow DOM’a taşır; üstte sayfa başlığı kabuğu eklenir.
- * `realcss.css` gölge içinde tekrar yüklenir (head’deki link ile aynı dosya, önbellek tek istek).
+ * `styles.css` gölge içinde tekrar yüklenir (head’deki link ile aynı dosya, önbellek tek istek).
  */
 function mountQctAppIntoShadow(): void {
   const host = document.getElementById("qctAppHost");
@@ -3661,7 +3661,7 @@ function renderRowModeBody(symbol: string): string {
   return html;
 }
 
-/** `realcss.css` satır görünümü (`html`/`body` .qct-row-view). */
+/** `styles.css` satır görünümü (`html`/`body` .qct-row-view). */
 function syncRowViewLayoutClass(): void {
   const isRow = viewMode === "row" || viewMode === "card";
   if (document.body.classList.contains("qct-page")) {

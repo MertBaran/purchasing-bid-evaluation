@@ -26,6 +26,8 @@ Değerlendirme çıktıları görevlendirilen personel bilgileri, piyasa fiyat a
 - `styles.css` - Stil dosyası
 - `app.ts` - TypeScript kaynak kodu
 - `app.js` - Derlenmiş JavaScript dosyası
+- `dev/order-form.ts` - Yerel sipariş formu (`index.html?siparis=1`)
+- `form/` - Forma gömülen mukayese bileşeni
 - `Purchasing.Api/` - C# .NET 9.0 Minimal API backend
 
 ## Çalıştırma

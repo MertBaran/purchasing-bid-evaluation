@@ -1,4 +1,4 @@
-import { siparisFormDevModeFromLocation, mountSiparisFormDev, } from "./siparisFormDev.js";
+import { siparisFormDevModeFromLocation, mountSiparisFormDev, } from "./dev/order-form.js";
 const DEFAULT_FX_RATE_DATE = "2026-04-14";
 const DEFAULT_TRY_PER_USD = 44.7278;
 const DEFAULT_TRY_PER_EUR = 52.7229;
@@ -658,11 +658,11 @@ function getQctScope() {
 function qctGetElementById(id) {
     return getQctScope().getElementById(id);
 }
-/** Standalone demo: `realcss.css`. Form gömme: `styles.css` (form project). */
-const QCT_APP_STYLESHEET = "realcss.css";
+/** Standalone demo: `styles.css`. Form gömme: `form/styles.css`. */
+const QCT_APP_STYLESHEET = "styles.css";
 /**
  * Mukayese içeriğini Shadow DOM’a taşır; üstte sayfa başlığı kabuğu eklenir.
- * `realcss.css` gölge içinde tekrar yüklenir (head’deki link ile aynı dosya, önbellek tek istek).
+ * `styles.css` gölge içinde tekrar yüklenir (head’deki link ile aynı dosya, önbellek tek istek).
  */
 function mountQctAppIntoShadow() {
     const host = document.getElementById("qctAppHost");
@@ -3117,7 +3117,7 @@ function renderRowModeBody(symbol) {
     });
     return html;
 }
-/** `realcss.css` satır görünümü (`html`/`body` .qct-row-view). */
+/** `styles.css` satır görünümü (`html`/`body` .qct-row-view). */
 function syncRowViewLayoutClass() {
     const isRow = viewMode === "row" || viewMode === "card";
     if (document.body.classList.contains("qct-page")) {
